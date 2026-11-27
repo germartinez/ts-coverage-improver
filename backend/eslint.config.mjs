@@ -49,7 +49,7 @@ const restrict = (patterns, paths = []) => ({
 });
 
 export default tseslint.config(
-  { ignores: ['dist/**', 'coverage/**', 'drizzle/**', 'eslint.config.mjs'] },
+  { ignores: ['dist/**', 'coverage/**', 'drizzle/**', 'data/**', 'eslint.config.mjs'] },
   eslint.configs.recommended,
   ...tseslint.configs.recommendedTypeChecked,
   {

@@ -32,6 +32,7 @@ export interface AppConfig {
   };
   readonly dataDir: string;
   readonly databasePath: string;
+  readonly workspacesDir: string;
   readonly github: {
     readonly token: string | undefined;
   };
@@ -70,6 +71,7 @@ export function loadAppConfig(
     },
     dataDir,
     databasePath,
+    workspacesDir: path.join(dataDir, 'workspaces'),
     github: { token: e.GITHUB_TOKEN },
   };
 }

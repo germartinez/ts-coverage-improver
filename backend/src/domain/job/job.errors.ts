@@ -8,6 +8,14 @@ export class JobAlreadyActiveError extends ConflictError {
   }
 }
 
+export class ArchiveRejectedError extends RuleViolationError {
+  readonly code = 'ARCHIVE_REJECTED';
+
+  constructor(reason: string) {
+    super(`Repository archive rejected: ${reason}`);
+  }
+}
+
 export class JobTransitionError extends RuleViolationError {
   readonly code = 'JOB_INVALID_TRANSITION';
 
