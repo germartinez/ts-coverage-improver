@@ -2,6 +2,7 @@ import { type DynamicModule, type INestApplication, Module, VersioningType } fro
 import type { AppConfig } from '../infrastructure/config/app-config.js';
 import { AppConfigModule } from './config.module.js';
 import { HealthModule } from './health.module.js';
+import { PersistenceModule } from './persistence.module.js';
 
 /**
  * Composition root. The configuration is parsed once in `main.ts` (or by a test)
@@ -12,7 +13,7 @@ export class AppModule {
   static forRoot(config: AppConfig): DynamicModule {
     return {
       module: AppModule,
-      imports: [AppConfigModule.forRoot(config), HealthModule],
+      imports: [AppConfigModule.forRoot(config), PersistenceModule, HealthModule],
     };
   }
 }

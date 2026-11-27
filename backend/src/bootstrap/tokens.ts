@@ -3,3 +3,4 @@
  * tokens next to their interfaces as they are introduced.
  */
 export const APP_CONFIG = Symbol('APP_CONFIG');
+export const SQLITE = Symbol('SQLITE');

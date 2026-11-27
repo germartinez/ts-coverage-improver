@@ -1,3 +1,4 @@
+import * as path from 'node:path';
 import { z } from 'zod';
 
 /** Most severe first. `fatal` is always enabled; it is not a valid minimum. */
@@ -20,6 +21,8 @@ const envSchema = z.object({
   /** Defaults to `json` when NODE_ENV=production, `pretty` otherwise. */
   LOG_FORMAT: z.enum(['json', 'pretty']).optional(),
   CORS_ORIGIN: z.url().default('http://localhost:5173'),
+  DATA_DIR: z.string().min(1).default('./data'),
+  DATABASE_PATH: z.string().min(1).optional(),
 });
 
 export interface AppConfig {
@@ -33,6 +36,10 @@ export interface AppConfig {
     readonly level: MinLogLevel;
     readonly format: LogFormat;
   };
+  /** Absolute path of the directory holding all runtime data. */
+  readonly dataDir: string;
+  /** Absolute path of the SQLite database file. */
+  readonly databasePath: string;
 }
 
 export class ConfigValidationError extends Error {
@@ -47,7 +54,10 @@ export class ConfigValidationError extends Error {
  * Fails fast with a readable error listing variable names and problems —
  * values are deliberately never echoed, so secrets cannot leak into logs.
  */
-export function loadAppConfig(env: Readonly<Record<string, string | undefined>>): AppConfig {
+export function loadAppConfig(
+  env: Readonly<Record<string, string | undefined>>,
+  cwd: string = process.cwd(),
+): AppConfig {
   const parsed = envSchema.safeParse(env);
   if (!parsed.success) {
     throw new ConfigValidationError(
@@ -56,6 +66,10 @@ export function loadAppConfig(env: Readonly<Record<string, string | undefined>>)
   }
 
   const e = parsed.data;
+  const dataDir = path.resolve(cwd, e.DATA_DIR);
+  const databasePath = e.DATABASE_PATH
+    ? path.resolve(cwd, e.DATABASE_PATH)
+    : path.join(dataDir, 'app.sqlite');
 
   return {
     nodeEnv: e.NODE_ENV,
@@ -64,6 +78,8 @@ export function loadAppConfig(env: Readonly<Record<string, string | undefined>>)
       level: e.LOG_LEVEL,
       format: e.LOG_FORMAT ?? (e.NODE_ENV === 'production' ? 'json' : 'pretty'),
     },
+    dataDir,
+    databasePath,
   };
 }
 
