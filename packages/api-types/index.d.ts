@@ -1,3 +1,19 @@
+export interface RepositoryResponse {
+  readonly id: string;
+  readonly owner: string;
+  readonly name: string;
+  readonly fullName: string;
+  readonly htmlUrl: string;
+  readonly createdAt: string;
+}
+
+export interface RepositoryPageResponse {
+  readonly items: readonly RepositoryResponse[];
+  readonly total: number;
+  readonly limit: number;
+  readonly offset: number;
+}
+
 export interface DomainErrorResponse {
   readonly statusCode: number;
   readonly error: string;

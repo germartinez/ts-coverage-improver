@@ -1,18 +1,33 @@
-import { type DynamicModule, type INestApplication, Module, VersioningType } from '@nestjs/common';
-import { APP_FILTER } from '@nestjs/core';
+import {
+  type DynamicModule,
+  type INestApplication,
+  Module,
+  StandardSchemaValidationPipe,
+  VersioningType,
+} from '@nestjs/common';
+import { APP_FILTER, APP_PIPE } from '@nestjs/core';
 import type { AppConfig } from '../infrastructure/config/app-config.js';
 import { DomainErrorFilter } from '../presentation/http/errors/domain-error.filter.js';
 import { AppConfigModule } from './config.module.js';
 import { HealthModule } from './health.module.js';
 import { PersistenceModule } from './persistence.module.js';
+import { RepositoriesModule } from './repositories.module.js';
 
 @Module({})
 export class AppModule {
   static forRoot(config: AppConfig): DynamicModule {
     return {
       module: AppModule,
-      imports: [AppConfigModule.forRoot(config), PersistenceModule, HealthModule],
-      providers: [{ provide: APP_FILTER, useClass: DomainErrorFilter }],
+      imports: [
+        AppConfigModule.forRoot(config),
+        PersistenceModule,
+        HealthModule,
+        RepositoriesModule,
+      ],
+      providers: [
+        { provide: APP_FILTER, useClass: DomainErrorFilter },
+        { provide: APP_PIPE, useValue: new StandardSchemaValidationPipe() },
+      ],
     };
   }
 }

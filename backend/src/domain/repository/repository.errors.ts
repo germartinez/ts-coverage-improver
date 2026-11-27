@@ -1,4 +1,12 @@
-import { ConflictError, RuleViolationError } from '../shared/domain-error.js';
+import { ConflictError, NotFoundError, RuleViolationError } from '../shared/domain-error.js';
+
+export class RepositoryNotFoundError extends NotFoundError {
+  readonly code = 'REPOSITORY_NOT_FOUND';
+
+  constructor(id: string) {
+    super(`Repository ${id} not found`);
+  }
+}
 
 export class RepositoryAlreadyRegisteredError extends ConflictError {
   readonly code = 'REPOSITORY_ALREADY_REGISTERED';
