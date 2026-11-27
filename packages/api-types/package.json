@@ -1,0 +1,19 @@
+{
+  "name": "@ts-coverage-improver/api-types",
+  "version": "0.1.0",
+  "private": true,
+  "description": "HTTP API response types shared by the backend and the frontend. Types only, no runtime code.",
+  "type": "module",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "typescript": "6.0.3"
+  }
+}

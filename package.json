@@ -8,14 +8,15 @@
     "node": ">=26.0.0"
   },
   "workspaces": [
+    "packages/api-types",
     "backend",
     "frontend"
   ],
   "scripts": {
-    "build": "npm run build --workspaces",
+    "build": "npm run build --workspaces --if-present",
     "dev:backend": "npm run dev -w backend",
     "dev:frontend": "npm run dev -w frontend",
-    "lint": "npm run lint --workspaces",
+    "lint": "npm run lint --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces",
     "test": "npm test --workspaces --if-present",
     "format": "prettier --write .",

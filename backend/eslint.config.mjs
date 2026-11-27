@@ -3,15 +3,6 @@ import eslint from '@eslint/js';
 import prettier from 'eslint-config-prettier';
 import tseslint from 'typescript-eslint';
 
-/**
- * DDD dependency rule, enforced at lint time:
- *
- *   presentation ──► application ──► domain
- *   infrastructure ──► application, domain        (implements application ports)
- *   bootstrap ──► everything                       (composition root)
- *
- * The domain and application layers must not depend on frameworks, I/O or SDKs.
- */
 const layer = (name) => ({
   group: [`**/${name}`, `**/${name}/**`],
   message: `Layer rule: must not import from ${name}/.`,
@@ -31,6 +22,11 @@ const FRAMEWORKS_AND_IO = [
     message: 'Layer rule: external SDKs belong in infrastructure/.',
   },
 ];
+
+const HTTP_API_TYPES = {
+  group: ['@ts-coverage-improver/api-types'],
+  message: 'Layer rule: HTTP response types belong in presentation/.',
+};
 
 const NODE_IO_MODULES = [
   'fs',
@@ -76,6 +72,7 @@ export default tseslint.config(
         layer('presentation'),
         layer('bootstrap'),
         ...FRAMEWORKS_AND_IO,
+        HTTP_API_TYPES,
       ],
       NODE_IO_MODULES,
     ),
@@ -83,7 +80,13 @@ export default tseslint.config(
   {
     files: ['src/application/**/*.ts'],
     rules: restrict(
-      [layer('infrastructure'), layer('presentation'), layer('bootstrap'), ...FRAMEWORKS_AND_IO],
+      [
+        layer('infrastructure'),
+        layer('presentation'),
+        layer('bootstrap'),
+        ...FRAMEWORKS_AND_IO,
+        HTTP_API_TYPES,
+      ],
       NODE_IO_MODULES,
     ),
   },
@@ -97,10 +100,9 @@ export default tseslint.config(
   },
   {
     files: ['src/infrastructure/**/*.ts'],
-    rules: restrict([layer('presentation'), layer('bootstrap')]),
+    rules: restrict([layer('presentation'), layer('bootstrap'), HTTP_API_TYPES]),
   },
   {
-    // Tests may use any layer to wire fixtures.
     files: ['**/*.spec.ts', 'test/**/*.ts'],
     rules: {
       'no-restricted-imports': 'off',
@@ -108,7 +110,6 @@ export default tseslint.config(
     },
   },
   {
-    // Plain Node ESM helper scripts are not part of the TS project.
     files: ['**/*.mjs'],
     ...tseslint.configs.disableTypeChecked,
     languageOptions: {
