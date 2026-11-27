@@ -1,15 +1,22 @@
 import { Module } from '@nestjs/common';
 import { GetRepositoryUseCase } from '../application/repository/get-repository.js';
 import { ListRepositoriesUseCase } from '../application/repository/list-repositories.js';
+import { ListRepositoryFilesUseCase } from '../application/repository/list-repository-files.js';
 import { RegisterRepositoryUseCase } from '../application/repository/register-repository.js';
 import { RemoveRepositoryUseCase } from '../application/repository/remove-repository.js';
+import {
+  REPOSITORY_FILES_SOURCE,
+  type RepositoryFilesSource,
+} from '../application/repository/repository-files.source.js';
 import {
   REPOSITORY_STORE,
   type RepositoryStore,
 } from '../application/repository/repository.store.js';
 import { RepositoriesController } from '../presentation/http/repositories/repositories.controller.js';
+import { GitHubModule } from './github.module.js';
 
 @Module({
+  imports: [GitHubModule],
   controllers: [RepositoriesController],
   providers: [
     {
@@ -26,6 +33,12 @@ import { RepositoriesController } from '../presentation/http/repositories/reposi
       provide: GetRepositoryUseCase,
       inject: [REPOSITORY_STORE],
       useFactory: (store: RepositoryStore) => new GetRepositoryUseCase(store),
+    },
+    {
+      provide: ListRepositoryFilesUseCase,
+      inject: [REPOSITORY_STORE, REPOSITORY_FILES_SOURCE],
+      useFactory: (store: RepositoryStore, source: RepositoryFilesSource) =>
+        new ListRepositoryFilesUseCase(store, source),
     },
     {
       provide: RemoveRepositoryUseCase,

@@ -14,6 +14,16 @@ export interface RepositoryPageResponse {
   readonly offset: number;
 }
 
+export interface RepositoryFileResponse {
+  readonly path: string;
+  readonly coverable: boolean;
+}
+
+export interface RepositoryFilesResponse {
+  readonly files: readonly RepositoryFileResponse[];
+  readonly truncated: boolean;
+}
+
 export interface DomainErrorResponse {
   readonly statusCode: number;
   readonly error: string;

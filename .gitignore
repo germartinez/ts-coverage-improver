@@ -12,7 +12,9 @@ data/
 *.sqlite-shm
 *.sqlite-wal
 
-coverage/
+/coverage/
+/backend/coverage/
+/frontend/coverage/
 
 .DS_Store
 .idea/

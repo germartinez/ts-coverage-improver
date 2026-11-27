@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import type { RepositoryPageResponse, RepositoryResponse } from '@ts-coverage-improver/api-types';
+import type {
+  RepositoryFilesResponse,
+  RepositoryPageResponse,
+  RepositoryResponse,
+} from '@ts-coverage-improver/api-types';
+import type { FileListing } from '../../../application/repository/list-repository-files.js';
 import type { Page } from '../../../application/repository/repository.store.js';
 import { RepositoryName } from '../../../domain/repository/repository-name.js';
 import type { Repository } from '../../../domain/repository/repository.js';
@@ -42,4 +47,11 @@ export function toRepositoryPageResponse(
   query: ListRepositoriesQuery,
 ): RepositoryPageResponse {
   return { items: page.items.map(toRepositoryResponse), total: page.total, ...query };
+}
+
+export function toRepositoryFilesResponse(listing: FileListing): RepositoryFilesResponse {
+  return {
+    files: listing.files.map((file) => ({ path: file.path, coverable: file.coverable })),
+    truncated: listing.truncated,
+  };
 }
