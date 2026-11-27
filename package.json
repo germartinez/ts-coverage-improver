@@ -5,17 +5,19 @@
   "description": "Improves TypeScript test coverage in GitHub repositories.",
   "license": "MIT",
   "engines": {
-    "node": ">=22"
+    "node": ">=26.0.0"
   },
   "workspaces": [
-    "backend"
+    "backend",
+    "frontend"
   ],
   "scripts": {
     "build": "npm run build --workspaces",
     "dev:backend": "npm run dev -w backend",
+    "dev:frontend": "npm run dev -w frontend",
     "lint": "npm run lint --workspaces",
     "typecheck": "npm run typecheck --workspaces",
-    "test": "npm test --workspaces",
+    "test": "npm test --workspaces --if-present",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
