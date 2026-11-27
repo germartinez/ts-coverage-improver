@@ -1,4 +1,12 @@
-import { RuleViolationError } from '../shared/domain-error.js';
+import { ConflictError, RuleViolationError } from '../shared/domain-error.js';
+
+export class JobAlreadyActiveError extends ConflictError {
+  readonly code = 'JOB_ALREADY_ACTIVE';
+
+  constructor(type: string, existingId: string) {
+    super(`A ${type} job is already queued or running for this repository`, { existingId });
+  }
+}
 
 export class JobTransitionError extends RuleViolationError {
   readonly code = 'JOB_INVALID_TRANSITION';

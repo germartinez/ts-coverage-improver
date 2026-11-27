@@ -1,4 +1,5 @@
 import { Global, Inject, Logger, Module, type OnApplicationShutdown } from '@nestjs/common';
+import { JOB_STORE, type JobStore } from '../application/job/job.store.js';
 import {
   REPOSITORY_STORE,
   type RepositoryStore,
@@ -9,6 +10,7 @@ import {
   runMigrations,
   type SqliteHandle,
 } from '../infrastructure/persistence/sqlite/database.js';
+import { SqliteJobStore } from '../infrastructure/persistence/sqlite/sqlite-job.store.js';
 import { SqliteRepositoryStore } from '../infrastructure/persistence/sqlite/sqlite-repository.store.js';
 import { APP_CONFIG, SQLITE } from './tokens.js';
 
@@ -35,8 +37,13 @@ import { APP_CONFIG, SQLITE } from './tokens.js';
       inject: [SQLITE],
       useFactory: (sqlite: SqliteHandle): RepositoryStore => new SqliteRepositoryStore(sqlite),
     },
+    {
+      provide: JOB_STORE,
+      inject: [SQLITE],
+      useFactory: (sqlite: SqliteHandle): JobStore => new SqliteJobStore(sqlite),
+    },
   ],
-  exports: [SQLITE, REPOSITORY_STORE],
+  exports: [SQLITE, REPOSITORY_STORE, JOB_STORE],
 })
 export class PersistenceModule implements OnApplicationShutdown {
   constructor(@Inject(SQLITE) private readonly sqlite: SqliteHandle) {}
