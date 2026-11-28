@@ -1,6 +1,10 @@
 import * as path from 'node:path';
 import { z } from 'zod';
 import { DEFAULT_COVERAGE_THRESHOLD } from '../../domain/coverage/coverage-policy.js';
+import { DEFAULT_REGISTRY_HOSTS } from '../sandbox/egress-proxy.js';
+
+export const DEFAULT_SANDBOX_IMAGE =
+  'node:24-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f';
 
 const LOG_LEVELS = ['fatal', 'error', 'warn', 'log', 'debug', 'verbose'] as const;
 export type LogLevel = (typeof LOG_LEVELS)[number];
@@ -19,6 +23,22 @@ const envSchema = z.object({
   DATABASE_PATH: z.string().min(1).optional(),
   GITHUB_TOKEN: z.string().min(1).optional(),
   WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(8).default(2),
+  SANDBOX_IMAGE: z.string().min(1).default(DEFAULT_SANDBOX_IMAGE),
+  SANDBOX_TIMEOUT_MINUTES: z.coerce.number().int().min(1).max(60).default(10),
+  SANDBOX_REGISTRY_HOSTS: z
+    .string()
+    .default(DEFAULT_REGISTRY_HOSTS.join(','))
+    .transform((value) =>
+      value
+        .split(',')
+        .map((host) => host.trim().toLowerCase())
+        .filter(Boolean),
+    )
+    .pipe(
+      z
+        .array(z.string().regex(/^(?=.{1,253}$)[a-z0-9-]+(?:\.[a-z0-9-]+)+$/, 'must be host names'))
+        .min(1),
+    ),
   COVERAGE_THRESHOLD: z.coerce.number().min(0).max(100).default(DEFAULT_COVERAGE_THRESHOLD),
   SECRETS_KEY: z
     .string()
@@ -47,6 +67,11 @@ export interface AppConfig {
   };
   readonly worker: {
     readonly concurrency: number;
+  };
+  readonly sandbox: {
+    readonly image: string;
+    readonly timeoutMinutes: number;
+    readonly registryHosts: readonly string[];
   };
   readonly coverage: {
     readonly threshold: number;
@@ -93,6 +118,11 @@ export function loadAppConfig(
     workspacesDir: path.join(dataDir, 'workspaces'),
     github: { token: e.GITHUB_TOKEN },
     worker: { concurrency: e.WORKER_CONCURRENCY },
+    sandbox: {
+      image: e.SANDBOX_IMAGE,
+      timeoutMinutes: e.SANDBOX_TIMEOUT_MINUTES,
+      registryHosts: e.SANDBOX_REGISTRY_HOSTS,
+    },
     coverage: { threshold: e.COVERAGE_THRESHOLD },
     secrets: { key: e.SECRETS_KEY, keyFile: path.join(dataDir, 'secrets.key') },
   };
