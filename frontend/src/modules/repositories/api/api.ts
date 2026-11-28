@@ -1,5 +1,6 @@
 import { request, send } from '@/shared/api/http';
 import type {
+  JobResponse as Job,
   RepositoryFilesResponse as RepositoryFiles,
   RepositoryPageResponse as RepositoryPage,
   RepositoryResponse as Repository,
@@ -8,6 +9,7 @@ import type {
 const BASE = '/api/v1/repositories';
 
 export type {
+  JobResponse as Job,
   RepositoryFileResponse as RepositoryFile,
   RepositoryFilesResponse as RepositoryFiles,
   RepositoryPageResponse as RepositoryPage,
@@ -36,5 +38,14 @@ export const repositoriesApi = {
 
   files(id: string, signal?: AbortSignal): Promise<RepositoryFiles> {
     return request(`${one(id)}/files`, { signal });
+  },
+
+  sync(id: string): Promise<Job> {
+    return request(`${one(id)}/syncs`, { method: 'POST' });
+  },
+
+  latestSync(id: string, signal?: AbortSignal, status?: Job['status']): Promise<Job> {
+    const query = status ? `?${new URLSearchParams({ status }).toString()}` : '';
+    return request(`${one(id)}/syncs/latest${query}`, { signal });
   },
 };

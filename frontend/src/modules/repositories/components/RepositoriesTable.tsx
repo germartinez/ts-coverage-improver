@@ -18,6 +18,14 @@ import { FolderGit2, Loader2, Trash2 } from 'lucide-react';
 import { Link } from 'react-router';
 import type { Repository } from '../api/api';
 import { useRemoveRepository } from '../hooks/useRemoveRepository';
+import { useSync } from '../hooks/useSync';
+import {
+  CommitSha,
+  CommitShaSkeleton,
+  SyncButton,
+  SyncStatus,
+  SyncStatusSkeleton,
+} from './SyncStatus';
 
 const NAME_WIDTHS = ['w-64', 'w-40', 'w-56', 'w-48', 'w-52'];
 
@@ -48,7 +56,14 @@ export function RepositoriesTableSkeleton({ rows = 4 }: { rows?: number }) {
               </div>
             </TableCell>
             <TableCell className="w-px">
+              <CommitShaSkeleton />
+            </TableCell>
+            <TableCell className="w-px">
+              <SyncStatusSkeleton />
+            </TableCell>
+            <TableCell className="w-px">
               <div className="flex justify-end">
+                <Skeleton className="m-2 size-4" />
                 <Skeleton className="m-2 size-4" />
               </div>
             </TableCell>
@@ -64,6 +79,8 @@ function RepositoriesHeader() {
     <TableHeader>
       <TableRow>
         <TableHead>Repository</TableHead>
+        <TableHead className="w-px">Current commit</TableHead>
+        <TableHead className="w-px">Status</TableHead>
         <TableHead className="w-px">
           <span className="sr-only">Actions</span>
         </TableHead>
@@ -73,6 +90,7 @@ function RepositoriesHeader() {
 }
 
 function RepositoryRow({ repository }: { repository: Repository }) {
+  const sync = useSync(repository.id);
   const remove = useRemoveRepository();
   const busy = remove.isPending || remove.isSuccess;
 
@@ -92,7 +110,14 @@ function RepositoryRow({ repository }: { repository: Repository }) {
           </p>
         )}
       </TableCell>
+      <TableCell className="w-px">
+        <CommitSha sync={sync} />
+      </TableCell>
+      <TableCell className="w-px">
+        <SyncStatus sync={sync} />
+      </TableCell>
       <TableCell className="w-px text-right">
+        <SyncButton sync={sync} />
         <AlertDialog>
           <AlertDialogTrigger asChild>
             <Button

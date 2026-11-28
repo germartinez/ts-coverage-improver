@@ -14,7 +14,11 @@ export function AddRepositoryForm() {
     add.mutate(value, { onSuccess: () => setValue('') });
   };
 
-  const message = add.error ? describeError(add.error).replace(/^repository: /, '') : null;
+  const message = add.error
+    ? describeError(add.error).replace(/^repository: /, '')
+    : add.data?.syncError
+      ? `Added, but the sync did not start: ${add.data.syncError}`
+      : null;
 
   return (
     <div>
