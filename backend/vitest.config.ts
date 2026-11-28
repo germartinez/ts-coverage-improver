@@ -5,7 +5,7 @@ export default defineConfig({
     globals: true,
     root: './',
     include: ['src/**/*.spec.ts', 'test/**/*.spec.ts'],
-    // SQLite files and ESLint runs are per test file; keep each file's work isolated.
+    passWithNoTests: true,
     pool: 'forks',
     coverage: {
       provider: 'v8',

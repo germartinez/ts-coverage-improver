@@ -5,7 +5,7 @@
   "description": "NestJS service.",
   "license": "MIT",
   "engines": {
-    "node": ">=22"
+    "node": ">=26.0.0"
   },
   "scripts": {
     "build": "nest build",
@@ -36,7 +36,7 @@
     "@nestjs/testing": "12.6.3",
     "@ts-coverage-improver/api-types": "*",
     "@types/better-sqlite3": "9.6.0",
-    "@types/node": "24.19.4",
+    "@types/node": "26.6.11",
     "@vitest/coverage-v8": "4.1.12",
     "drizzle-kit": "0.31.11",
     "eslint": "10.16.0",
