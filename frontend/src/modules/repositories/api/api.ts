@@ -1,5 +1,6 @@
 import { request, send } from '@/shared/api/http';
 import type {
+  RepositoryFilesResponse as RepositoryFiles,
   RepositoryPageResponse as RepositoryPage,
   RepositoryResponse as Repository,
 } from '@ts-coverage-improver/api-types';
@@ -7,6 +8,8 @@ import type {
 const BASE = '/api/v1/repositories';
 
 export type {
+  RepositoryFileResponse as RepositoryFile,
+  RepositoryFilesResponse as RepositoryFiles,
   RepositoryPageResponse as RepositoryPage,
   RepositoryResponse as Repository,
 } from '@ts-coverage-improver/api-types';
@@ -19,11 +22,19 @@ export const repositoriesApi = {
     return request(`${BASE}?${query.toString()}`, { signal });
   },
 
+  get(id: string, signal?: AbortSignal): Promise<Repository> {
+    return request(one(id), { signal });
+  },
+
   add(repository: string): Promise<Repository> {
     return send(BASE, 'POST', { repository });
   },
 
   remove(id: string): Promise<void> {
     return request(one(id), { method: 'DELETE' });
+  },
+
+  files(id: string, signal?: AbortSignal): Promise<RepositoryFiles> {
+    return request(`${one(id)}/files`, { signal });
   },
 };
