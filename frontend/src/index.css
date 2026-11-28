@@ -132,3 +132,15 @@
     @apply font-sans;
   }
 }
+
+.table-scroll [data-slot='scroll-area-thumb'] {
+  background: transparent;
+  transition: background-color 150ms;
+}
+:root:hover .table-scroll [data-slot='scroll-area-thumb'] {
+  background: color-mix(in oklch, var(--muted-foreground) 45%, transparent);
+}
+.table-scroll [data-slot='scroll-area-scrollbar'][data-orientation='vertical'] {
+  height: auto;
+  margin-top: 2.5rem;
+}
