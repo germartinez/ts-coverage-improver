@@ -2,10 +2,10 @@ import { z } from 'zod';
 import type { JobResponse } from '@ts-coverage-improver/api-types';
 import { type Job, JOB_STATUSES } from '../../../domain/job/job.js';
 
-export const latestSyncQuerySchema = z.strictObject({
+export const latestJobQuerySchema = z.strictObject({
   status: z.enum(JOB_STATUSES).optional(),
 });
-export type LatestSyncQuery = z.infer<typeof latestSyncQuerySchema>;
+export type LatestJobQuery = z.infer<typeof latestJobQuerySchema>;
 
 export function toJobResponse(job: Job): JobResponse {
   return {

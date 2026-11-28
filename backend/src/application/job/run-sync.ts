@@ -4,11 +4,13 @@ import type { CommitSha } from '../../domain/repository/commit-sha.js';
 import type { RepositoryName } from '../../domain/repository/repository-name.js';
 import { RepositoryNotFoundError } from '../../domain/repository/repository.errors.js';
 import type { RepositoryStore } from '../repository/repository.store.js';
+import type { JobRunner } from './job-runner.js';
 import type { JobStore } from './job.store.js';
+import { queueScan } from './queue-scan.js';
 import type { RepositoryArchiveSource } from './repository-archive.js';
 import type { WorkspaceContents, Workspaces } from './workspaces.js';
 
-export class RunSyncUseCase {
+export class RunSyncUseCase implements JobRunner {
   constructor(
     private readonly repositories: RepositoryStore,
     private readonly jobs: JobStore,
@@ -35,11 +37,11 @@ export class RunSyncUseCase {
       if (!stored) await this.workspaces.remove(job.id);
     } catch (error) {
       if (signal.aborted) throw error;
-      await this.workspaces.remove(job.id);
       if (job.status === 'running') {
         job.fail(toJobFailure(error), new Date());
         await this.jobs.saveRunning(job);
       }
+      await this.workspaces.remove(job.id);
       throw error;
     }
     if (stored) {
@@ -47,6 +49,7 @@ export class RunSyncUseCase {
       await Promise.all(
         workspacesToDiscard(job, finished).map((old) => this.workspaces.remove(old.id)),
       );
+      await queueScan(this.jobs, job.repositoryId);
     }
   }
 

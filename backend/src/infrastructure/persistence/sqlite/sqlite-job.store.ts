@@ -39,6 +39,13 @@ export class SqliteJobStore implements JobStore {
     });
   }
 
+  findById(id: string): Promise<Job | undefined> {
+    return run(() => {
+      const row = this.sqlite.db.select().from(jobs).where(eq(jobs.id, id)).get();
+      return row && toJob(row);
+    });
+  }
+
   findIdsByRepository(repositoryId: string): Promise<string[]> {
     return run(() =>
       this.sqlite.db
@@ -91,7 +98,7 @@ export class SqliteJobStore implements JobStore {
   }
 
   claimNext(now: Date): Promise<Job | undefined> {
-    return run(() => {
+    const claim = this.sqlite.connection.transaction((): Job | undefined => {
       const running = alias(jobs, 'running');
       const busyRepository = this.sqlite.db
         .select({ id: running.id })
@@ -110,10 +117,11 @@ export class SqliteJobStore implements JobStore {
       const claimed = this.sqlite.db
         .update(jobs)
         .set(toChanges(job))
-        .where(and(eq(jobs.id, job.id), eq(jobs.status, 'queued')))
+        .where(and(eq(jobs.id, job.id), eq(jobs.status, 'queued'), notExists(busyRepository)))
         .run().changes;
       return claimed > 0 ? job : undefined;
     });
+    return run(() => claim.immediate());
   }
 
   saveRunning(job: Job): Promise<boolean> {

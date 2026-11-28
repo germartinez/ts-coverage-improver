@@ -5,6 +5,8 @@ export const JOB_STORE = Symbol('JobStore');
 export interface JobStore {
   add(job: Job): Promise<void>;
 
+  findById(id: string): Promise<Job | undefined>;
+
   findIdsByRepository(repositoryId: string): Promise<string[]>;
 
   findFinished(repositoryId: string, type: Job['type']): Promise<Job[]>;

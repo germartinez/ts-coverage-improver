@@ -15,6 +15,7 @@ import type {
   RepositoryPageResponse,
   RepositoryResponse,
 } from '@ts-coverage-improver/api-types';
+import { GetLatestScanUseCase } from '../../../application/job/get-latest-scan.js';
 import { GetLatestSyncUseCase } from '../../../application/job/get-latest-sync.js';
 import { RequestSyncUseCase } from '../../../application/job/request-sync.js';
 import { GetRepositoryUseCase } from '../../../application/repository/get-repository.js';
@@ -32,7 +33,7 @@ import {
   toRepositoryPageResponse,
   toRepositoryResponse,
 } from './repositories.schemas.js';
-import { type LatestSyncQuery, latestSyncQuerySchema, toJobResponse } from './syncs.schemas.js';
+import { type LatestJobQuery, latestJobQuerySchema, toJobResponse } from './jobs.schemas.js';
 
 const ID = { schema: repositoryIdSchema };
 
@@ -46,6 +47,7 @@ export class RepositoriesController {
     private readonly removeRepository: RemoveRepositoryUseCase,
     private readonly requestSync: RequestSyncUseCase,
     private readonly getLatestSync: GetLatestSyncUseCase,
+    private readonly getLatestScan: GetLatestScanUseCase,
   ) {}
 
   @Post()
@@ -81,9 +83,17 @@ export class RepositoriesController {
   @Get(':id/syncs/latest')
   async latestSync(
     @Param('id', ID) id: string,
-    @Query({ schema: latestSyncQuerySchema }) query: LatestSyncQuery,
+    @Query({ schema: latestJobQuerySchema }) query: LatestJobQuery,
   ): Promise<JobResponse> {
     return toJobResponse(await this.getLatestSync.execute(id, query.status));
+  }
+
+  @Get(':id/scans/latest')
+  async latestScan(
+    @Param('id', ID) id: string,
+    @Query({ schema: latestJobQuerySchema }) query: LatestJobQuery,
+  ): Promise<JobResponse> {
+    return toJobResponse(await this.getLatestScan.execute(id, query.status));
   }
 
   @Delete(':id')

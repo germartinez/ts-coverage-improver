@@ -1,9 +1,10 @@
 import { Logger } from '@nestjs/common';
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { ClaimNextJobUseCase } from '../../application/job/claim-next-job.js';
+import type { FailUnfinishedJobUseCase } from '../../application/job/fail-unfinished-job.js';
 import type { RecoverInterruptedJobsUseCase } from '../../application/job/recover-interrupted-jobs.js';
-import type { RunSyncUseCase } from '../../application/job/run-sync.js';
-import type { Job } from '../../domain/job/job.js';
+import type { JobRunner } from '../../application/job/job-runner.js';
+import type { Job, JobType } from '../../domain/job/job.js';
 import { DomainError } from '../../domain/shared/domain-error.js';
 
 const POLL_INTERVAL_MS = 5_000;
@@ -16,8 +17,10 @@ export class JobWorker {
   constructor(
     private readonly claimNextJob: ClaimNextJobUseCase,
     private readonly recoverInterruptedJobs: RecoverInterruptedJobsUseCase,
-    private readonly runSync: RunSyncUseCase,
+    private readonly failUnfinishedJob: FailUnfinishedJobUseCase,
+    private readonly runners: Readonly<Record<JobType, JobRunner>>,
     private readonly concurrency: number,
+    private readonly pollIntervalMs: number = POLL_INTERVAL_MS,
   ) {}
 
   async start(): Promise<void> {
@@ -37,7 +40,7 @@ export class JobWorker {
     while (!signal.aborted) {
       const job = await this.claim();
       if (job) await this.run(job, signal);
-      else await sleep(POLL_INTERVAL_MS, undefined, { signal }).catch(() => undefined);
+      else await sleep(this.pollIntervalMs, undefined, { signal }).catch(() => undefined);
     }
   }
 
@@ -53,10 +56,12 @@ export class JobWorker {
   private async run(job: Job, signal: AbortSignal): Promise<void> {
     const context = { jobId: job.id, type: job.type, attempt: job.attempts };
     this.logger.log('Job started', context);
+    let thrown: unknown;
     try {
-      await this.runSync.execute(job, signal);
+      await this.runners[job.type].execute(job, signal);
       this.logger.log('Job completed', context);
     } catch (error) {
+      thrown = error;
       if (signal.aborted) {
         this.logger.warn('Job interrupted by shutdown; it is resumed at the next start', context);
       } else if (error instanceof DomainError) {
@@ -64,6 +69,24 @@ export class JobWorker {
       } else {
         this.logger.error('Job failed unexpectedly', { ...context, error: String(error) });
       }
+    }
+    if (!signal.aborted) await this.failIfUnfinished(job, thrown, context);
+  }
+
+  private async failIfUnfinished(job: Job, thrown: unknown, context: object): Promise<void> {
+    try {
+      const failure = await this.failUnfinishedJob.execute(job, thrown);
+      if (failure) {
+        this.logger.warn('Job was left running; recorded it as failed', {
+          ...context,
+          code: failure.code,
+        });
+      }
+    } catch (error) {
+      this.logger.error('Could not record the failure; the job stays running until a restart', {
+        ...context,
+        error: String(error),
+      });
     }
   }
 }

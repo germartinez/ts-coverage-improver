@@ -2,13 +2,13 @@ import type { CommitSha } from '../repository/commit-sha.js';
 import { DomainError } from '../shared/domain-error.js';
 import { JobTransitionError } from './job.errors.js';
 
-export const JOB_TYPES = ['sync'] as const;
+export const JOB_TYPES = ['sync', 'scan'] as const;
 export type JobType = (typeof JOB_TYPES)[number];
 
 export const JOB_STATUSES = ['queued', 'running', 'completed', 'failed'] as const;
 export type JobStatus = (typeof JOB_STATUSES)[number];
 
-export const JOB_STAGES = ['resolving', 'downloading'] as const;
+export const JOB_STAGES = ['resolving', 'downloading', 'installing', 'testing'] as const;
 export type JobStage = (typeof JOB_STAGES)[number];
 
 export const MAX_JOB_ATTEMPTS = 3;
@@ -130,14 +130,14 @@ export class Job {
     this.state = { ...this.state, stage };
   }
 
-  complete(result: SyncResult, now: Date): void {
+  complete(result: SyncResult | null, now: Date): void {
     this.require('running', 'complete');
     this.state = { ...this.state, status: 'completed', stage: null, result, finishedAt: now };
   }
 
   fail(failure: JobFailure, now: Date): void {
     this.require('running', 'fail');
-    this.state = { ...this.state, status: 'failed', stage: null, failure, finishedAt: now };
+    this.state = { ...this.state, status: 'failed', failure, finishedAt: now };
   }
 
   recoverAfterRestart(now: Date): void {

@@ -24,9 +24,9 @@ export interface RepositoryFilesResponse {
   readonly truncated: boolean;
 }
 
-export type JobType = 'sync';
+export type JobType = 'sync' | 'scan';
 export type JobStatus = 'queued' | 'running' | 'completed' | 'failed';
-export type JobStage = 'resolving' | 'downloading';
+export type JobStage = 'resolving' | 'downloading' | 'installing' | 'testing';
 
 export interface JobResultResponse {
   readonly commitSha: string;

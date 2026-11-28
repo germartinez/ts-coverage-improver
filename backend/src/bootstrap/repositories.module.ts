@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { GetLatestScanUseCase } from '../application/job/get-latest-scan.js';
 import { GetLatestSyncUseCase } from '../application/job/get-latest-sync.js';
 import { JOB_STORE, type JobStore } from '../application/job/job.store.js';
 import { RemoveRepositoryWorkspacesUseCase } from '../application/job/remove-repository-workspaces.js';
@@ -80,19 +81,30 @@ import { APP_CONFIG } from './tokens.js';
     },
     {
       provide: SetTestVariableUseCase,
-      inject: [REPOSITORY_STORE, TEST_VARIABLE_STORE, APP_CONFIG],
-      useFactory: (store: RepositoryStore, variables: TestVariableStore, config: AppConfig) =>
+      inject: [REPOSITORY_STORE, TEST_VARIABLE_STORE, JOB_STORE, APP_CONFIG],
+      useFactory: (
+        store: RepositoryStore,
+        variables: TestVariableStore,
+        jobs: JobStore,
+        config: AppConfig,
+      ) =>
         new SetTestVariableUseCase(
           store,
           variables,
+          jobs,
           [config.github.token].filter((value) => value !== undefined),
         ),
     },
     {
       provide: RemoveTestVariableUseCase,
-      inject: [REPOSITORY_STORE, TEST_VARIABLE_STORE],
-      useFactory: (store: RepositoryStore, variables: TestVariableStore) =>
-        new RemoveTestVariableUseCase(store, variables),
+      inject: [REPOSITORY_STORE, TEST_VARIABLE_STORE, JOB_STORE],
+      useFactory: (store: RepositoryStore, variables: TestVariableStore, jobs: JobStore) =>
+        new RemoveTestVariableUseCase(store, variables, jobs),
+    },
+    {
+      provide: GetLatestScanUseCase,
+      inject: [REPOSITORY_STORE, JOB_STORE],
+      useFactory: (store: RepositoryStore, jobs: JobStore) => new GetLatestScanUseCase(store, jobs),
     },
     {
       provide: GetLatestSyncUseCase,

@@ -8,6 +8,8 @@ import {
   TestVariable,
   TestVariableName,
 } from '../../domain/repository/test-variable.js';
+import type { JobStore } from '../job/job.store.js';
+import { queueScan } from '../job/queue-scan.js';
 import type { RepositoryStore } from './repository.store.js';
 import type { TestVariableStore, TestVariableSummary } from './test-variable.store.js';
 
@@ -15,6 +17,7 @@ export class SetTestVariableUseCase {
   constructor(
     private readonly repositories: RepositoryStore,
     private readonly variables: TestVariableStore,
+    private readonly jobs: JobStore,
     private readonly forbiddenValues: readonly string[],
   ) {}
 
@@ -32,6 +35,9 @@ export class SetTestVariableUseCase {
 
     const now = new Date();
     await this.variables.set(repositoryId, variable, now);
+    if (await this.jobs.findLatest(repositoryId, 'sync', 'completed')) {
+      await queueScan(this.jobs, repositoryId);
+    }
     return { name: variable.name.value, updatedAt: now };
   }
 }
