@@ -1,4 +1,12 @@
-import { ConflictError, RuleViolationError } from '../shared/domain-error.js';
+import { ConflictError, NotFoundError, RuleViolationError } from '../shared/domain-error.js';
+
+export class SyncNotFoundError extends NotFoundError {
+  readonly code = 'SYNC_NOT_FOUND';
+
+  constructor(repositoryId: string) {
+    super(`Repository ${repositoryId} has not been synced yet`);
+  }
+}
 
 export class JobAlreadyActiveError extends ConflictError {
   readonly code = 'JOB_ALREADY_ACTIVE';

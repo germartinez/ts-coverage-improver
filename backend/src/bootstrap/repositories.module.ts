@@ -1,4 +1,7 @@
 import { Module } from '@nestjs/common';
+import { GetLatestSyncUseCase } from '../application/job/get-latest-sync.js';
+import { JOB_STORE, type JobStore } from '../application/job/job.store.js';
+import { RequestSyncUseCase } from '../application/job/request-sync.js';
 import { GetRepositoryUseCase } from '../application/repository/get-repository.js';
 import { ListRepositoriesUseCase } from '../application/repository/list-repositories.js';
 import { ListRepositoryFilesUseCase } from '../application/repository/list-repository-files.js';
@@ -44,6 +47,16 @@ import { GitHubModule } from './github.module.js';
       provide: RemoveRepositoryUseCase,
       inject: [REPOSITORY_STORE],
       useFactory: (store: RepositoryStore) => new RemoveRepositoryUseCase(store),
+    },
+    {
+      provide: RequestSyncUseCase,
+      inject: [REPOSITORY_STORE, JOB_STORE],
+      useFactory: (store: RepositoryStore, jobs: JobStore) => new RequestSyncUseCase(store, jobs),
+    },
+    {
+      provide: GetLatestSyncUseCase,
+      inject: [REPOSITORY_STORE, JOB_STORE],
+      useFactory: (store: RepositoryStore, jobs: JobStore) => new GetLatestSyncUseCase(store, jobs),
     },
   ],
 })

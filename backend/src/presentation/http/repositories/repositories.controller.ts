@@ -10,10 +10,13 @@ import {
   Query,
 } from '@nestjs/common';
 import type {
+  JobResponse,
   RepositoryFilesResponse,
   RepositoryPageResponse,
   RepositoryResponse,
 } from '@ts-coverage-improver/api-types';
+import { GetLatestSyncUseCase } from '../../../application/job/get-latest-sync.js';
+import { RequestSyncUseCase } from '../../../application/job/request-sync.js';
 import { GetRepositoryUseCase } from '../../../application/repository/get-repository.js';
 import { ListRepositoriesUseCase } from '../../../application/repository/list-repositories.js';
 import { ListRepositoryFilesUseCase } from '../../../application/repository/list-repository-files.js';
@@ -29,6 +32,7 @@ import {
   toRepositoryPageResponse,
   toRepositoryResponse,
 } from './repositories.schemas.js';
+import { type LatestSyncQuery, latestSyncQuerySchema, toJobResponse } from './syncs.schemas.js';
 
 const ID = { schema: repositoryIdSchema };
 
@@ -40,6 +44,8 @@ export class RepositoriesController {
     private readonly getRepository: GetRepositoryUseCase,
     private readonly listRepositoryFiles: ListRepositoryFilesUseCase,
     private readonly removeRepository: RemoveRepositoryUseCase,
+    private readonly requestSync: RequestSyncUseCase,
+    private readonly getLatestSync: GetLatestSyncUseCase,
   ) {}
 
   @Post()
@@ -64,6 +70,20 @@ export class RepositoriesController {
   @Get(':id/files')
   async listFiles(@Param('id', ID) id: string): Promise<RepositoryFilesResponse> {
     return toRepositoryFilesResponse(await this.listRepositoryFiles.execute(id));
+  }
+
+  @Post(':id/syncs')
+  @HttpCode(HttpStatus.ACCEPTED)
+  async sync(@Param('id', ID) id: string): Promise<JobResponse> {
+    return toJobResponse(await this.requestSync.execute(id));
+  }
+
+  @Get(':id/syncs/latest')
+  async latestSync(
+    @Param('id', ID) id: string,
+    @Query({ schema: latestSyncQuerySchema }) query: LatestSyncQuery,
+  ): Promise<JobResponse> {
+    return toJobResponse(await this.getLatestSync.execute(id, query.status));
   }
 
   @Delete(':id')
