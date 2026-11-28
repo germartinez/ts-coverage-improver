@@ -53,6 +53,15 @@ export interface JobResponse {
   readonly finishedAt: string | null;
 }
 
+export interface TestVariableResponse {
+  readonly name: string;
+  readonly updatedAt: string;
+}
+
+export interface TestVariableListResponse {
+  readonly items: readonly TestVariableResponse[];
+}
+
 export interface DomainErrorResponse {
   readonly statusCode: number;
   readonly error: string;

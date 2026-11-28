@@ -1,5 +1,12 @@
 import { sql } from 'drizzle-orm';
-import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import {
+  index,
+  integer,
+  primaryKey,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from 'drizzle-orm/sqlite-core';
 import { JOB_STAGES, JOB_STATUSES, JOB_TYPES } from '../../../domain/job/job.js';
 
 export const repositories = sqliteTable(
@@ -41,4 +48,17 @@ export const jobs = sqliteTable(
       .where(sql`status in ('queued', 'running')`),
     index('jobs_status_created_at').on(t.status, t.createdAt),
   ],
+);
+
+export const testVariables = sqliteTable(
+  'test_variables',
+  {
+    repositoryId: text('repository_id')
+      .notNull()
+      .references(() => repositories.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    encryptedValue: text('encrypted_value').notNull(),
+    updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.repositoryId, t.name] })],
 );

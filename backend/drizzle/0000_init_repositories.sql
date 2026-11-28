@@ -25,4 +25,12 @@ CREATE TABLE `repositories` (
 	`created_at` integer NOT NULL
 );
 --> statement-breakpoint
-CREATE UNIQUE INDEX `repositories_owner_name_unique` ON `repositories` (lower("owner"),lower("name"));
+CREATE UNIQUE INDEX `repositories_owner_name_unique` ON `repositories` (lower("owner"),lower("name"));--> statement-breakpoint
+CREATE TABLE `test_variables` (
+	`repository_id` text NOT NULL,
+	`name` text NOT NULL,
+	`encrypted_value` text NOT NULL,
+	`updated_at` integer NOT NULL,
+	PRIMARY KEY(`repository_id`, `name`),
+	FOREIGN KEY (`repository_id`) REFERENCES `repositories`(`id`) ON UPDATE no action ON DELETE cascade
+);

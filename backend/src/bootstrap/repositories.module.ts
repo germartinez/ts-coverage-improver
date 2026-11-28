@@ -7,8 +7,15 @@ import { WORKSPACES, type Workspaces } from '../application/job/workspaces.js';
 import { GetRepositoryUseCase } from '../application/repository/get-repository.js';
 import { ListRepositoriesUseCase } from '../application/repository/list-repositories.js';
 import { ListRepositoryFilesUseCase } from '../application/repository/list-repository-files.js';
+import { ListTestVariablesUseCase } from '../application/repository/list-test-variables.js';
 import { RegisterRepositoryUseCase } from '../application/repository/register-repository.js';
 import { RemoveRepositoryUseCase } from '../application/repository/remove-repository.js';
+import { RemoveTestVariableUseCase } from '../application/repository/remove-test-variable.js';
+import { SetTestVariableUseCase } from '../application/repository/set-test-variable.js';
+import {
+  TEST_VARIABLE_STORE,
+  type TestVariableStore,
+} from '../application/repository/test-variable.store.js';
 import {
   REPOSITORY_FILES_SOURCE,
   type RepositoryFilesSource,
@@ -17,12 +24,15 @@ import {
   REPOSITORY_STORE,
   type RepositoryStore,
 } from '../application/repository/repository.store.js';
+import type { AppConfig } from '../infrastructure/config/app-config.js';
 import { RepositoriesController } from '../presentation/http/repositories/repositories.controller.js';
+import { TestVariablesController } from '../presentation/http/repositories/test-variables.controller.js';
 import { GitHubModule } from './github.module.js';
+import { APP_CONFIG } from './tokens.js';
 
 @Module({
   imports: [GitHubModule],
-  controllers: [RepositoriesController],
+  controllers: [RepositoriesController, TestVariablesController],
   providers: [
     {
       provide: RegisterRepositoryUseCase,
@@ -61,6 +71,28 @@ import { GitHubModule } from './github.module.js';
       provide: RequestSyncUseCase,
       inject: [REPOSITORY_STORE, JOB_STORE],
       useFactory: (store: RepositoryStore, jobs: JobStore) => new RequestSyncUseCase(store, jobs),
+    },
+    {
+      provide: ListTestVariablesUseCase,
+      inject: [REPOSITORY_STORE, TEST_VARIABLE_STORE],
+      useFactory: (store: RepositoryStore, variables: TestVariableStore) =>
+        new ListTestVariablesUseCase(store, variables),
+    },
+    {
+      provide: SetTestVariableUseCase,
+      inject: [REPOSITORY_STORE, TEST_VARIABLE_STORE, APP_CONFIG],
+      useFactory: (store: RepositoryStore, variables: TestVariableStore, config: AppConfig) =>
+        new SetTestVariableUseCase(
+          store,
+          variables,
+          [config.github.token].filter((value) => value !== undefined),
+        ),
+    },
+    {
+      provide: RemoveTestVariableUseCase,
+      inject: [REPOSITORY_STORE, TEST_VARIABLE_STORE],
+      useFactory: (store: RepositoryStore, variables: TestVariableStore) =>
+        new RemoveTestVariableUseCase(store, variables),
     },
     {
       provide: GetLatestSyncUseCase,

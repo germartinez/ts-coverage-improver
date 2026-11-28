@@ -18,6 +18,12 @@ const envSchema = z.object({
   DATABASE_PATH: z.string().min(1).optional(),
   GITHUB_TOKEN: z.string().min(1).optional(),
   WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(8).default(2),
+  SECRETS_KEY: z
+    .string()
+    .refine((value) => Buffer.from(value, 'base64').length === 32, {
+      message: 'must be 32 bytes, base64-encoded (openssl rand -base64 32)',
+    })
+    .optional(),
 });
 
 export interface AppConfig {
@@ -39,6 +45,10 @@ export interface AppConfig {
   };
   readonly worker: {
     readonly concurrency: number;
+  };
+  readonly secrets: {
+    readonly key: string | undefined;
+    readonly keyFile: string;
   };
 }
 
@@ -78,6 +88,7 @@ export function loadAppConfig(
     workspacesDir: path.join(dataDir, 'workspaces'),
     github: { token: e.GITHUB_TOKEN },
     worker: { concurrency: e.WORKER_CONCURRENCY },
+    secrets: { key: e.SECRETS_KEY, keyFile: path.join(dataDir, 'secrets.key') },
   };
 }
 
