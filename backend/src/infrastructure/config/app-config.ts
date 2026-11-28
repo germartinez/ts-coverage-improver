@@ -17,6 +17,7 @@ const envSchema = z.object({
   DATA_DIR: z.string().min(1).default('./data'),
   DATABASE_PATH: z.string().min(1).optional(),
   GITHUB_TOKEN: z.string().min(1).optional(),
+  WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(8).default(2),
 });
 
 export interface AppConfig {
@@ -35,6 +36,9 @@ export interface AppConfig {
   readonly workspacesDir: string;
   readonly github: {
     readonly token: string | undefined;
+  };
+  readonly worker: {
+    readonly concurrency: number;
   };
 }
 
@@ -73,6 +77,7 @@ export function loadAppConfig(
     databasePath,
     workspacesDir: path.join(dataDir, 'workspaces'),
     github: { token: e.GITHUB_TOKEN },
+    worker: { concurrency: e.WORKER_CONCURRENCY },
   };
 }
 

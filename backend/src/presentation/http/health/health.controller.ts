@@ -6,7 +6,6 @@ export interface LivenessReport {
 
 @Controller()
 export class HealthController {
-  /** Liveness: the process is up. Touches no dependency, so a database outage is not a restart signal. */
   @Get('health')
   live(): LivenessReport {
     return { status: 'ok' };

@@ -12,6 +12,7 @@ import { AppConfigModule } from './config.module.js';
 import { HealthModule } from './health.module.js';
 import { PersistenceModule } from './persistence.module.js';
 import { RepositoriesModule } from './repositories.module.js';
+import { WorkerModule } from './worker.module.js';
 
 @Module({})
 export class AppModule {
@@ -23,6 +24,7 @@ export class AppModule {
         PersistenceModule,
         HealthModule,
         RepositoriesModule,
+        WorkerModule,
       ],
       providers: [
         { provide: APP_FILTER, useClass: DomainErrorFilter },
