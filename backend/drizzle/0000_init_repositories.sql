@@ -1,3 +1,33 @@
+CREATE TABLE `coverage_reports` (
+	`id` text PRIMARY KEY NOT NULL,
+	`repository_id` text NOT NULL,
+	`commit_sha` text NOT NULL,
+	`environment_fingerprint` text NOT NULL,
+	`test_count` integer NOT NULL,
+	`failed_test_count` integer NOT NULL,
+	`failed_suite_count` integer NOT NULL,
+	`created_at` integer NOT NULL,
+	FOREIGN KEY (`repository_id`) REFERENCES `repositories`(`id`) ON UPDATE no action ON DELETE cascade
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX `coverage_reports_repository_commit` ON `coverage_reports` (`repository_id`,`commit_sha`);--> statement-breakpoint
+CREATE INDEX `coverage_reports_repository_created_at` ON `coverage_reports` (`repository_id`,`created_at`);--> statement-breakpoint
+CREATE TABLE `file_coverage` (
+	`report_id` text NOT NULL,
+	`path` text NOT NULL,
+	`statements_covered` integer NOT NULL,
+	`statements_total` integer NOT NULL,
+	`branches_covered` integer NOT NULL,
+	`branches_total` integer NOT NULL,
+	`functions_covered` integer NOT NULL,
+	`functions_total` integer NOT NULL,
+	`lines_covered` integer NOT NULL,
+	`lines_total` integer NOT NULL,
+	`uncovered_lines` text,
+	PRIMARY KEY(`report_id`, `path`),
+	FOREIGN KEY (`report_id`) REFERENCES `coverage_reports`(`id`) ON UPDATE no action ON DELETE cascade
+);
+--> statement-breakpoint
 CREATE TABLE `jobs` (
 	`id` text PRIMARY KEY NOT NULL,
 	`repository_id` text NOT NULL,

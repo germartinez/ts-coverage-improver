@@ -50,6 +50,46 @@ export const jobs = sqliteTable(
   ],
 );
 
+export const coverageReports = sqliteTable(
+  'coverage_reports',
+  {
+    id: text('id').primaryKey(),
+    repositoryId: text('repository_id')
+      .notNull()
+      .references(() => repositories.id, { onDelete: 'cascade' }),
+    commitSha: text('commit_sha').notNull(),
+    environmentFingerprint: text('environment_fingerprint').notNull(),
+    testCount: integer('test_count').notNull(),
+    failedTestCount: integer('failed_test_count').notNull(),
+    failedSuiteCount: integer('failed_suite_count').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (t) => [
+    uniqueIndex('coverage_reports_repository_commit').on(t.repositoryId, t.commitSha),
+    index('coverage_reports_repository_created_at').on(t.repositoryId, t.createdAt),
+  ],
+);
+
+export const fileCoverage = sqliteTable(
+  'file_coverage',
+  {
+    reportId: text('report_id')
+      .notNull()
+      .references(() => coverageReports.id, { onDelete: 'cascade' }),
+    path: text('path').notNull(),
+    statementsCovered: integer('statements_covered').notNull(),
+    statementsTotal: integer('statements_total').notNull(),
+    branchesCovered: integer('branches_covered').notNull(),
+    branchesTotal: integer('branches_total').notNull(),
+    functionsCovered: integer('functions_covered').notNull(),
+    functionsTotal: integer('functions_total').notNull(),
+    linesCovered: integer('lines_covered').notNull(),
+    linesTotal: integer('lines_total').notNull(),
+    uncoveredLines: text('uncovered_lines'),
+  },
+  (t) => [primaryKey({ columns: [t.reportId, t.path] })],
+);
+
 export const testVariables = sqliteTable(
   'test_variables',
   {

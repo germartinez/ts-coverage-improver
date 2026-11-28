@@ -1,5 +1,6 @@
 import * as path from 'node:path';
 import { z } from 'zod';
+import { DEFAULT_COVERAGE_THRESHOLD } from '../../domain/coverage/coverage-policy.js';
 
 const LOG_LEVELS = ['fatal', 'error', 'warn', 'log', 'debug', 'verbose'] as const;
 export type LogLevel = (typeof LOG_LEVELS)[number];
@@ -18,6 +19,7 @@ const envSchema = z.object({
   DATABASE_PATH: z.string().min(1).optional(),
   GITHUB_TOKEN: z.string().min(1).optional(),
   WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(8).default(2),
+  COVERAGE_THRESHOLD: z.coerce.number().min(0).max(100).default(DEFAULT_COVERAGE_THRESHOLD),
   SECRETS_KEY: z
     .string()
     .refine((value) => Buffer.from(value, 'base64').length === 32, {
@@ -45,6 +47,9 @@ export interface AppConfig {
   };
   readonly worker: {
     readonly concurrency: number;
+  };
+  readonly coverage: {
+    readonly threshold: number;
   };
   readonly secrets: {
     readonly key: string | undefined;
@@ -88,6 +93,7 @@ export function loadAppConfig(
     workspacesDir: path.join(dataDir, 'workspaces'),
     github: { token: e.GITHUB_TOKEN },
     worker: { concurrency: e.WORKER_CONCURRENCY },
+    coverage: { threshold: e.COVERAGE_THRESHOLD },
     secrets: { key: e.SECRETS_KEY, keyFile: path.join(dataDir, 'secrets.key') },
   };
 }

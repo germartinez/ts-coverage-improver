@@ -1,4 +1,8 @@
 import { Global, Inject, Logger, Module, type OnApplicationShutdown } from '@nestjs/common';
+import {
+  COVERAGE_REPORT_STORE,
+  type CoverageReportStore,
+} from '../application/coverage/coverage-report.store.js';
 import { JOB_STORE, type JobStore } from '../application/job/job.store.js';
 import {
   TEST_VARIABLE_STORE,
@@ -15,6 +19,7 @@ import {
   runMigrations,
   type SqliteHandle,
 } from '../infrastructure/persistence/sqlite/database.js';
+import { SqliteCoverageReportStore } from '../infrastructure/persistence/sqlite/sqlite-coverage-report.store.js';
 import { SqliteJobStore } from '../infrastructure/persistence/sqlite/sqlite-job.store.js';
 import { SqliteRepositoryStore } from '../infrastructure/persistence/sqlite/sqlite-repository.store.js';
 import { SqliteTestVariableStore } from '../infrastructure/persistence/sqlite/sqlite-test-variable.store.js';
@@ -51,6 +56,12 @@ import { APP_CONFIG, SQLITE } from './tokens.js';
       useFactory: (sqlite: SqliteHandle): JobStore => new SqliteJobStore(sqlite),
     },
     {
+      provide: COVERAGE_REPORT_STORE,
+      inject: [SQLITE],
+      useFactory: (sqlite: SqliteHandle): CoverageReportStore =>
+        new SqliteCoverageReportStore(sqlite),
+    },
+    {
       provide: TEST_VARIABLE_STORE,
       inject: [SQLITE, APP_CONFIG],
       useFactory: (sqlite: SqliteHandle, config: AppConfig): TestVariableStore =>
@@ -65,7 +76,14 @@ import { APP_CONFIG, SQLITE } from './tokens.js';
       useFactory: (config: AppConfig): Workspaces => new FileSystemWorkspaces(config.workspacesDir),
     },
   ],
-  exports: [SQLITE, REPOSITORY_STORE, JOB_STORE, TEST_VARIABLE_STORE, WORKSPACES],
+  exports: [
+    SQLITE,
+    REPOSITORY_STORE,
+    JOB_STORE,
+    COVERAGE_REPORT_STORE,
+    TEST_VARIABLE_STORE,
+    WORKSPACES,
+  ],
 })
 export class PersistenceModule implements OnApplicationShutdown {
   constructor(@Inject(SQLITE) private readonly sqlite: SqliteHandle) {}
