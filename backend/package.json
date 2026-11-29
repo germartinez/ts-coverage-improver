@@ -16,9 +16,11 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:cov": "vitest run --coverage",
-    "db:generate": "drizzle-kit generate"
+    "db:generate": "drizzle-kit generate",
+    "sandbox:build-ai": "docker build --tag ts-coverage-ai:2.1.326 docker/ai"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.9.0",
     "@nestjs/common": "12.6.3",
     "@nestjs/core": "12.6.3",
     "@nestjs/platform-express": "12.6.3",

@@ -116,7 +116,7 @@ import { APP_CONFIG } from './tokens.js';
           store,
           variables,
           jobs,
-          [config.github.token].filter((value) => value !== undefined),
+          [config.github.token, config.ai.apiKey].filter((value) => value !== undefined),
         ),
     },
     {
