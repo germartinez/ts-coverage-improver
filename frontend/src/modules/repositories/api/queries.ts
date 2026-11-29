@@ -1,6 +1,6 @@
 import { ApiError } from '@/shared/api/http';
 import { queryOptions } from '@tanstack/react-query';
-import { isActive } from '../model/sync';
+import { isActive } from '../model/job';
 import { repositoriesApi } from './api';
 
 const POLL_MS = 1500;

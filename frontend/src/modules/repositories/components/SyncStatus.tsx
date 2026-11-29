@@ -6,36 +6,33 @@ import { Skeleton } from '@/shared/ui/skeleton';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip';
 import { Loader2, RefreshCw } from 'lucide-react';
 import type { Sync } from '../hooks/useSync';
-import { isActive } from '../model/sync';
+import { isActive } from '../model/job';
+import { STATUS_TONES as TONES } from '../model/tones';
 
-export function SyncButton({ sync }: { sync: Sync }) {
+export function SyncButton({ sync, running = false }: { sync: Sync; running?: boolean }) {
   const { latest, start } = sync;
   const error = start.error ? describeError(start.error) : null;
+  const busy = running || start.isPending || isActive(latest.data);
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <Button
-          variant="ghost"
-          size="icon"
-          disabled={latest.isPending || start.isPending || isActive(latest.data)}
+          variant="outline"
+          size="sm"
+          disabled={latest.isPending || busy}
           onClick={() => start.mutate()}
-          aria-label="Sync with the latest commit"
-          className={error ? 'text-destructive' : 'text-muted-foreground'}
+          className={error ? 'text-destructive' : undefined}
         >
-          <RefreshCw />
+          {busy ? <Loader2 className="animate-spin" /> : <RefreshCw />}
+          Sync
         </Button>
       </TooltipTrigger>
-      <TooltipContent>{error ?? 'Sync with the latest commit'}</TooltipContent>
+      <TooltipContent className="max-w-sm">
+        {error ?? 'Sync with the latest commit and measure its coverage'}
+      </TooltipContent>
     </Tooltip>
   );
 }
-
-const TONES = {
-  idle: 'text-muted-foreground',
-  queued: 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400',
-  syncing: 'border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-400',
-  synced: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400',
-};
 
 export function CommitShaSkeleton() {
   return <Skeleton className="h-4 w-14" />;
@@ -79,7 +76,7 @@ export function SyncStatus({ sync }: { sync: Sync }) {
     return (
       <Tooltip>
         <TooltipTrigger asChild>
-          <Badge variant="outline" className={TONES.synced}>
+          <Badge variant="outline" className={TONES.done}>
             Synced {formatDateTime(state.finishedAt)}
           </Badge>
         </TooltipTrigger>
@@ -92,16 +89,20 @@ export function SyncStatus({ sync }: { sync: Sync }) {
     return (
       <Tooltip>
         <TooltipTrigger asChild>
-          <Badge variant="destructive">Sync failed</Badge>
+          <Badge variant="destructive" className="relative cursor-help">
+            Sync failed
+          </Badge>
         </TooltipTrigger>
-        <TooltipContent>{state.failure?.message ?? 'Unknown error'}</TooltipContent>
+        <TooltipContent className="max-w-sm">
+          {state.failure?.message ?? 'Unknown error'}
+        </TooltipContent>
       </Tooltip>
     );
   }
 
   const queued = state.status === 'queued';
   return (
-    <Badge variant="outline" className={queued ? TONES.queued : TONES.syncing}>
+    <Badge variant="outline" className={queued ? TONES.queued : TONES.running}>
       <Loader2 className="animate-spin" />
       {queued ? 'Queued' : 'Syncing'}
     </Badge>
