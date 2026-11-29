@@ -19,17 +19,44 @@ export class GitHubApi {
 
   constructor(private readonly token: string | undefined) {}
 
-  async get(name: RepositoryName, path: string, request: GitHubRequest = {}): Promise<Response> {
+  get(name: RepositoryName, path: string, request: GitHubRequest = {}): Promise<Response> {
+    return this.call(name, path, 'GET', undefined, request);
+  }
+
+  send(
+    name: RepositoryName,
+    method: 'POST' | 'PATCH',
+    path: string,
+    body: unknown,
+    signal?: AbortSignal,
+  ): Promise<Response> {
+    return this.call(name, path, method, JSON.stringify(body), { signal });
+  }
+
+  get hasToken(): boolean {
+    return this.token !== undefined;
+  }
+
+  private async call(
+    name: RepositoryName,
+    path: string,
+    method: string,
+    body: string | undefined,
+    request: GitHubRequest,
+  ): Promise<Response> {
     const url = `${API_URL}/repos/${encodeURIComponent(name.owner)}/${encodeURIComponent(name.repo)}${path}`;
     const signals = [AbortSignal.timeout(TIMEOUT_MS), ...(request.signal ? [request.signal] : [])];
     try {
       return await fetch(url, {
+        method,
         headers: {
           Accept: request.accept ?? 'application/vnd.github+json',
           'X-GitHub-Api-Version': '2022-11-28',
           'User-Agent': 'ts-coverage-improver',
+          ...(body !== undefined && { 'Content-Type': 'application/json' }),
           ...(this.token && { Authorization: `Bearer ${this.token}` }),
         },
+        body,
         redirect: request.redirect ?? 'follow',
         signal: AbortSignal.any(signals),
       });
@@ -37,6 +64,7 @@ export class GitHubApi {
       if (request.signal?.aborted) throw error;
       this.logger.warn('GitHub request failed', {
         repository: name.fullName,
+        method,
         error: String(error),
       });
       throw new GitHubUnavailableError('could not reach api.github.com');
