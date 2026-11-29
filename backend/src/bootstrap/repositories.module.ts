@@ -1,4 +1,8 @@
 import { Module } from '@nestjs/common';
+import {
+  COVERAGE_REPORT_STORE,
+  type CoverageReportStore,
+} from '../application/coverage/coverage-report.store.js';
 import { GetLatestScanUseCase } from '../application/job/get-latest-scan.js';
 import { GetLatestSyncUseCase } from '../application/job/get-latest-sync.js';
 import { JOB_STORE, type JobStore } from '../application/job/job.store.js';
@@ -25,6 +29,8 @@ import {
   REPOSITORY_STORE,
   type RepositoryStore,
 } from '../application/repository/repository.store.js';
+import { CoveragePolicy } from '../domain/coverage/coverage-policy.js';
+import { Percentage } from '../domain/coverage/coverage.js';
 import type { AppConfig } from '../infrastructure/config/app-config.js';
 import { RepositoriesController } from '../presentation/http/repositories/repositories.controller.js';
 import { TestVariablesController } from '../presentation/http/repositories/test-variables.controller.js';
@@ -52,9 +58,27 @@ import { APP_CONFIG } from './tokens.js';
     },
     {
       provide: ListRepositoryFilesUseCase,
-      inject: [REPOSITORY_STORE, REPOSITORY_FILES_SOURCE],
-      useFactory: (store: RepositoryStore, source: RepositoryFilesSource) =>
-        new ListRepositoryFilesUseCase(store, source),
+      inject: [
+        REPOSITORY_STORE,
+        JOB_STORE,
+        REPOSITORY_FILES_SOURCE,
+        COVERAGE_REPORT_STORE,
+        APP_CONFIG,
+      ],
+      useFactory: (
+        store: RepositoryStore,
+        jobs: JobStore,
+        source: RepositoryFilesSource,
+        reports: CoverageReportStore,
+        config: AppConfig,
+      ) =>
+        new ListRepositoryFilesUseCase(
+          store,
+          jobs,
+          source,
+          reports,
+          new CoveragePolicy(Percentage.of(config.coverage.threshold)),
+        ),
     },
     {
       provide: RemoveRepositoryWorkspacesUseCase,

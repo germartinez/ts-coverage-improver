@@ -13,7 +13,7 @@ export function RepositoryFilesSection({ repository }: { repository: Repository 
   const { data: listing, error } = useQuery(repositoryQueries.files(repository.id));
   const [filter, setFilter] = useState('');
 
-  const files = listing?.files ?? [];
+  const files = listing?.items ?? [];
   const needle = filter.trim().toLowerCase();
   const shown = needle ? files.filter((file) => file.path.toLowerCase().includes(needle)) : files;
 

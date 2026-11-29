@@ -7,21 +7,54 @@ export interface RepositoryResponse {
   readonly createdAt: string;
 }
 
-export interface RepositoryPageResponse {
-  readonly items: readonly RepositoryResponse[];
+export interface PageResponse<T> {
+  readonly items: readonly T[];
   readonly total: number;
   readonly limit: number;
   readonly offset: number;
 }
 
+export type RepositoryPageResponse = PageResponse<RepositoryResponse>;
+
+export interface FileCoverageResponse {
+  readonly statements: number;
+  readonly branches: number;
+  readonly functions: number;
+  readonly lines: number;
+}
+
+export interface CoveredTotal {
+  readonly covered: number;
+  readonly total: number;
+}
+
+export interface FileCountsResponse {
+  readonly statements: CoveredTotal;
+  readonly branches: CoveredTotal;
+  readonly functions: CoveredTotal;
+  readonly lines: CoveredTotal;
+}
+
 export interface RepositoryFileResponse {
   readonly path: string;
   readonly coverable: boolean;
+  readonly coverage: FileCoverageResponse | null;
+  readonly counts: FileCountsResponse | null;
+  readonly needsImprovement: boolean | null;
 }
 
-export interface RepositoryFilesResponse {
-  readonly files: readonly RepositoryFileResponse[];
+export type RepositoryFileKind = 'all' | 'coverable' | 'measured';
+
+export interface RepositoryFilesSummaryResponse {
+  readonly files: number;
+  readonly coverable: number;
+  readonly measured: number;
+}
+
+export interface RepositoryFilesResponse extends PageResponse<RepositoryFileResponse> {
+  readonly commitSha: string | null;
   readonly truncated: boolean;
+  readonly summary: RepositoryFilesSummaryResponse;
 }
 
 export type JobType = 'sync' | 'scan';

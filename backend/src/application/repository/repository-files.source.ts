@@ -1,3 +1,4 @@
+import type { CommitSha } from '../../domain/repository/commit-sha.js';
 import type { RepositoryName } from '../../domain/repository/repository-name.js';
 
 export const REPOSITORY_FILES_SOURCE = Symbol('RepositoryFilesSource');
@@ -12,5 +13,5 @@ export interface RepositoryFiles {
 }
 
 export interface RepositoryFilesSource {
-  listFiles(name: RepositoryName): Promise<RepositoryFiles>;
+  listFiles(name: RepositoryName, commitSha?: CommitSha): Promise<RepositoryFiles>;
 }

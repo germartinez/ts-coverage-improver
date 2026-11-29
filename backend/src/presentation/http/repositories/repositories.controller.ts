@@ -26,6 +26,8 @@ import { RemoveRepositoryUseCase } from '../../../application/repository/remove-
 import {
   type ListRepositoriesQuery,
   listRepositoriesQuerySchema,
+  type ListRepositoryFilesQuery,
+  listRepositoryFilesQuerySchema,
   type RegisterRepositoryBody,
   registerRepositorySchema,
   repositoryIdSchema,
@@ -70,8 +72,11 @@ export class RepositoriesController {
   }
 
   @Get(':id/files')
-  async listFiles(@Param('id', ID) id: string): Promise<RepositoryFilesResponse> {
-    return toRepositoryFilesResponse(await this.listRepositoryFiles.execute(id));
+  async listFiles(
+    @Param('id', ID) id: string,
+    @Query({ schema: listRepositoryFilesQuerySchema }) query: ListRepositoryFilesQuery,
+  ): Promise<RepositoryFilesResponse> {
+    return toRepositoryFilesResponse(await this.listRepositoryFiles.execute(id, query), query);
   }
 
   @Post(':id/syncs')
