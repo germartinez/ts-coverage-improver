@@ -4,16 +4,28 @@ import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { extract, type ReadEntry } from 'tar';
 import type { WorkspaceContents, Workspaces } from '../../application/job/workspaces.js';
-import { ArchiveRejectedError } from '../../domain/job/job.errors.js';
+import { ArchiveRejectedError, ArchiveUnreadableError } from '../../domain/job/job.errors.js';
 
-const MAX_ARCHIVE_BYTES = 200 * 1024 * 1024;
-const MAX_EXTRACTED_BYTES = 1024 * 1024 * 1024;
-const MAX_FILES = 50_000;
+export interface ExtractionLimits {
+  readonly archiveBytes: number;
+  readonly extractedBytes: number;
+  readonly files: number;
+}
+
+export const DEFAULT_EXTRACTION_LIMITS: ExtractionLimits = {
+  archiveBytes: 200 * 1024 * 1024,
+  extractedBytes: 1024 * 1024 * 1024,
+  files: 50_000,
+};
+
 const EXTRACTED_TYPES = new Set(['File', 'OldFile', 'ContiguousFile']);
 const JOB_ID = /^[0-9a-f-]{36}$/;
 
 export class FileSystemWorkspaces implements Workspaces {
-  constructor(private readonly root: string) {}
+  constructor(
+    private readonly root: string,
+    private readonly limits: ExtractionLimits = DEFAULT_EXTRACTION_LIMITS,
+  ) {}
 
   async extract(
     jobId: string,
@@ -24,19 +36,20 @@ export class FileSystemWorkspaces implements Workspaces {
     await this.remove(jobId);
     await fs.mkdir(target, { recursive: true });
 
-    const limits = new AbortController();
+    const { limits } = this;
+    const stop = new AbortController();
     let rejection: string | undefined;
     const reject = (reason: string) => {
       rejection ??= reason;
-      limits.abort();
+      stop.abort();
     };
 
     let archiveBytes = 0;
     const archiveLimit = new Transform({
       transform(chunk: Buffer, _encoding, done) {
         archiveBytes += chunk.length;
-        if (archiveBytes > MAX_ARCHIVE_BYTES)
-          reject(`it is larger than ${MAX_ARCHIVE_BYTES} bytes`);
+        if (archiveBytes > limits.archiveBytes)
+          reject(`it is larger than ${limits.archiveBytes} bytes`);
         done(null, chunk);
       },
     });
@@ -57,20 +70,21 @@ export class FileSystemWorkspaces implements Workspaces {
         if (!EXTRACTED_TYPES.has(type)) return false;
         fileCount += 1;
         byteCount += size;
-        if (fileCount > MAX_FILES) reject(`it has more than ${MAX_FILES} files`);
-        if (byteCount > MAX_EXTRACTED_BYTES)
-          reject(`it expands to more than ${MAX_EXTRACTED_BYTES} bytes`);
+        if (fileCount > limits.files) reject(`it has more than ${limits.files} files`);
+        if (byteCount > limits.extractedBytes)
+          reject(`it expands to more than ${limits.extractedBytes} bytes`);
         return rejection === undefined;
       },
     });
 
     try {
       await pipeline(Readable.fromWeb(archive), archiveLimit, unpack, {
-        signal: AbortSignal.any([signal, limits.signal]),
+        signal: AbortSignal.any([signal, stop.signal]),
       });
     } catch (error) {
       if (signal.aborted) throw error;
-      if (rejection === undefined && isTarError(error)) reject('it is not a valid tar.gz archive');
+      if (rejection === undefined && isTarError(error))
+        throw new ArchiveUnreadableError(error.message);
       if (rejection === undefined) throw error;
     }
     if (rejection !== undefined) throw new ArchiveRejectedError(rejection);
@@ -105,6 +119,6 @@ function isNotFound(error: unknown): boolean {
   return error instanceof Error && 'code' in error && error.code === 'ENOENT';
 }
 
-function isTarError(error: unknown): boolean {
+function isTarError(error: unknown): error is Error {
   return error instanceof Error && 'tarCode' in error;
 }

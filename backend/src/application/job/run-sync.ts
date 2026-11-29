@@ -1,3 +1,4 @@
+import { ArchiveUnreadableError } from '../../domain/job/job.errors.js';
 import { type Job, toJobFailure } from '../../domain/job/job.js';
 import { canReuseWorkspace, workspacesToDiscard } from '../../domain/job/sync-policy.js';
 import type { CommitSha } from '../../domain/repository/commit-sha.js';
@@ -69,6 +70,20 @@ export class RunSyncUseCase implements JobRunner {
   ): Promise<WorkspaceContents> {
     job.enterStage('downloading');
     await this.jobs.saveRunning(job);
+    try {
+      return await this.downloadOnce(job, name, commitSha, signal);
+    } catch (error) {
+      if (!(error instanceof ArchiveUnreadableError) || signal.aborted) throw error;
+      return this.downloadOnce(job, name, commitSha, signal);
+    }
+  }
+
+  private async downloadOnce(
+    job: Job,
+    name: RepositoryName,
+    commitSha: CommitSha,
+    signal: AbortSignal,
+  ): Promise<WorkspaceContents> {
     const archive = await this.archives.download(name, commitSha, signal);
     return this.workspaces.extract(job.id, archive, signal);
   }

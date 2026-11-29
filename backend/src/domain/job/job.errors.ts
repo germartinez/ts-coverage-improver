@@ -24,6 +24,12 @@ export class ArchiveRejectedError extends RuleViolationError {
   }
 }
 
+export class ArchiveUnreadableError extends ArchiveRejectedError {
+  constructor(detail: string) {
+    super(`it is not a valid tar.gz archive (${detail})`);
+  }
+}
+
 export class JobTransitionError extends RuleViolationError {
   readonly code = 'JOB_INVALID_TRANSITION';
 
