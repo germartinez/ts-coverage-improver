@@ -5,7 +5,7 @@ export function RepositoryPage() {
   const { id = '' } = useParams<'id'>();
   return (
     <div className="flex flex-col gap-6">
-      <RepositorySection id={id} />
+      <RepositorySection id={id} tab="files" />
     </div>
   );
 }

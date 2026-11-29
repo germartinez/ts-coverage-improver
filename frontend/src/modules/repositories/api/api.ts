@@ -4,6 +4,8 @@ import type {
   RepositoryFilesResponse as RepositoryFiles,
   RepositoryPageResponse as RepositoryPage,
   RepositoryResponse as Repository,
+  TestVariableListResponse as TestVariableList,
+  TestVariableResponse as TestVariable,
 } from '@ts-coverage-improver/api-types';
 
 const BASE = '/api/v1/repositories';
@@ -14,6 +16,7 @@ export type {
   RepositoryFilesResponse as RepositoryFiles,
   RepositoryPageResponse as RepositoryPage,
   RepositoryResponse as Repository,
+  TestVariableResponse as TestVariable,
 } from '@ts-coverage-improver/api-types';
 
 const one = (id: string) => `${BASE}/${encodeURIComponent(id)}`;
@@ -47,5 +50,17 @@ export const repositoriesApi = {
   latestSync(id: string, signal?: AbortSignal, status?: Job['status']): Promise<Job> {
     const query = status ? `?${new URLSearchParams({ status }).toString()}` : '';
     return request(`${one(id)}/syncs/latest${query}`, { signal });
+  },
+
+  testVariables(id: string, signal?: AbortSignal): Promise<TestVariableList> {
+    return request(`${one(id)}/test-variables`, { signal });
+  },
+
+  setTestVariable(id: string, name: string, value: string): Promise<TestVariable> {
+    return send(`${one(id)}/test-variables/${encodeURIComponent(name)}`, 'PUT', { value });
+  },
+
+  removeTestVariable(id: string, name: string): Promise<void> {
+    return request(`${one(id)}/test-variables/${encodeURIComponent(name)}`, { method: 'DELETE' });
   },
 };

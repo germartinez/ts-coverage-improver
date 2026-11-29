@@ -19,6 +19,7 @@ export const repositoryKeys = {
   files: (id: string) => [...repositoryKeys.detail(id), 'files'] as const,
   latestSync: (id: string) => [...repositoryKeys.detail(id), 'sync', 'latest'] as const,
   lastSynced: (id: string) => [...repositoryKeys.detail(id), 'sync', 'completed'] as const,
+  testVariables: (id: string) => [...repositoryKeys.detail(id), 'test-variables'] as const,
 };
 
 async function orNullIfMissing<T>(request: Promise<T>): Promise<T | null> {
@@ -61,5 +62,11 @@ export const repositoryQueries = {
     queryOptions({
       queryKey: repositoryKeys.lastSynced(id),
       queryFn: ({ signal }) => orNullIfMissing(repositoriesApi.latestSync(id, signal, 'completed')),
+    }),
+
+  testVariables: (id: string) =>
+    queryOptions({
+      queryKey: repositoryKeys.testVariables(id),
+      queryFn: ({ signal }) => repositoriesApi.testVariables(id, signal),
     }),
 };
