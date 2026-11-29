@@ -57,9 +57,28 @@ export interface RepositoryFilesResponse extends PageResponse<RepositoryFileResp
   readonly summary: RepositoryFilesSummaryResponse;
 }
 
-export type JobType = 'sync' | 'scan';
+export interface TestVariableResponse {
+  readonly name: string;
+  readonly updatedAt: string;
+}
+
+export interface TestVariableListResponse {
+  readonly items: readonly TestVariableResponse[];
+}
+
+export type JobType = 'sync' | 'scan' | 'improve';
 export type JobStatus = 'queued' | 'running' | 'completed' | 'failed';
-export type JobStage = 'resolving' | 'downloading' | 'installing' | 'testing';
+export type JobStage =
+  | 'resolving'
+  | 'downloading'
+  | 'installing'
+  | 'testing'
+  | 'syncing'
+  | 'baselining'
+  | 'generating'
+  | 'validating'
+  | 'repairing'
+  | 'publishing';
 
 export interface JobResultResponse {
   readonly commitSha: string;
@@ -76,6 +95,7 @@ export interface JobResponse {
   readonly id: string;
   readonly repositoryId: string;
   readonly type: JobType;
+  readonly target: string | null;
   readonly status: JobStatus;
   readonly stage: JobStage | null;
   readonly attempts: number;
@@ -86,13 +106,72 @@ export interface JobResponse {
   readonly finishedAt: string | null;
 }
 
-export interface TestVariableResponse {
-  readonly name: string;
-  readonly updatedAt: string;
+export interface CoverageCountResponse {
+  readonly covered: number;
+  readonly total: number;
+  readonly percentage: number;
 }
 
-export interface TestVariableListResponse {
-  readonly items: readonly TestVariableResponse[];
+export interface CoverageCountsResponse {
+  readonly statements: CoverageCountResponse;
+  readonly branches: CoverageCountResponse;
+  readonly functions: CoverageCountResponse;
+  readonly lines: CoverageCountResponse;
+}
+
+export interface ImprovementBaselineResponse {
+  readonly commitSha: string;
+  readonly target: CoverageCountsResponse | null;
+  readonly totals: CoverageCountsResponse;
+  readonly tests: {
+    readonly total: number;
+    readonly failed: number;
+    readonly failedSuites: number;
+  };
+  readonly testRunner: boolean;
+}
+
+export interface CandidateFileResponse {
+  readonly path: string;
+  readonly bytes: number;
+  readonly change: 'created' | 'modified';
+}
+
+export interface ImprovementCandidateResponse {
+  readonly files: readonly CandidateFileResponse[];
+}
+
+export interface ImprovementValidationResponse {
+  readonly target: CoverageCountsResponse | null;
+  readonly totals: CoverageCountsResponse;
+  readonly tests: {
+    readonly total: number;
+    readonly failed: number;
+    readonly failedSuites: number;
+  };
+}
+
+export interface PullRequestResponse {
+  readonly number: number;
+  readonly url: string;
+  readonly branch: string;
+  readonly title: string;
+}
+
+export interface ImprovementResponse {
+  readonly id: string;
+  readonly repositoryId: string;
+  readonly path: string;
+  readonly job: JobResponse;
+  readonly baseline: ImprovementBaselineResponse | null;
+  readonly candidate: ImprovementCandidateResponse | null;
+  readonly validation: ImprovementValidationResponse | null;
+  readonly pullRequest: PullRequestResponse | null;
+  readonly createdAt: string;
+}
+
+export interface ImprovementListResponse {
+  readonly items: readonly ImprovementResponse[];
 }
 
 export interface SettingsResponse {

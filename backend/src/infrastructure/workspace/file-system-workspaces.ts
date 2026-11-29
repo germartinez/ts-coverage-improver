@@ -105,6 +105,31 @@ export class FileSystemWorkspaces implements Workspaces {
     }
   }
 
+  async hasFile(jobId: string, file: string): Promise<boolean> {
+    const segments = file.split('/');
+    if (file.startsWith('/') || segments.some((part) => part === '' || part === '..')) return false;
+    try {
+      return (await fs.lstat(path.join(this.directory(jobId), 'repo', ...segments))).isFile();
+    } catch {
+      return false;
+    }
+  }
+
+  async readText(jobId: string, file: string, maxBytes: number): Promise<string | undefined> {
+    if (!(await this.hasFile(jobId, file))) return undefined;
+    const target = path.join(this.directory(jobId), 'repo', ...file.split('/'));
+    const handle = await fs.open(target, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
+    try {
+      const stat = await handle.stat();
+      if (!stat.isFile() || stat.size > maxBytes) return undefined;
+      return new TextDecoder('utf-8', { fatal: true }).decode(await handle.readFile());
+    } catch {
+      return undefined;
+    } finally {
+      await handle.close();
+    }
+  }
+
   async remove(jobId: string): Promise<void> {
     await fs.rm(this.directory(jobId), { recursive: true, force: true });
   }

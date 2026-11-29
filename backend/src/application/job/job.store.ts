@@ -19,6 +19,8 @@ export interface JobStore {
 
   claimNext(now: Date): Promise<Job | undefined>;
 
+  claimQueued(repositoryId: string, type: Job['type'], now: Date): Promise<Job | undefined>;
+
   saveRunning(job: Job): Promise<boolean>;
 
   recoverInterrupted(now: Date): Promise<number>;

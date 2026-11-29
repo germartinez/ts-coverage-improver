@@ -14,5 +14,9 @@ export interface Workspaces {
 
   move(fromJobId: string, toJobId: string): Promise<boolean>;
 
+  hasFile(jobId: string, path: string): Promise<boolean>;
+
+  readText(jobId: string, path: string, maxBytes: number): Promise<string | undefined>;
+
   remove(jobId: string): Promise<void>;
 }

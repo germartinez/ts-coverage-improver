@@ -11,6 +11,7 @@ import type { AppConfig } from '../infrastructure/config/app-config.js';
 import { DomainErrorFilter } from '../presentation/http/errors/domain-error.filter.js';
 import { AppConfigModule } from './app-config.module.js';
 import { HealthModule } from './health.module.js';
+import { ImprovementsModule } from './improvements.module.js';
 import { PersistenceModule } from './persistence.module.js';
 import { RepositoriesModule } from './repositories.module.js';
 import { SettingsModule } from './settings.module.js';
@@ -26,6 +27,7 @@ export class AppModule {
         PersistenceModule,
         HealthModule,
         RepositoriesModule,
+        ImprovementsModule,
         SettingsModule,
         WorkerModule,
       ],

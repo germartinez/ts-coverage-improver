@@ -43,6 +43,7 @@ const envSchema = z.object({
         .min(1),
     ),
   COVERAGE_THRESHOLD: z.coerce.number().min(0).max(100).default(DEFAULT_COVERAGE_THRESHOLD),
+  IMPROVEMENT_MIN_GAIN: z.coerce.number().min(0.01).max(100).default(5),
   SECRETS_KEY: z
     .string()
     .refine((value) => Buffer.from(value, 'base64').length === 32, {
@@ -96,6 +97,7 @@ export interface AppConfig {
   };
   readonly coverage: {
     readonly threshold: number;
+    readonly minGain: number;
   };
   readonly secrets: {
     readonly key: string | undefined;
@@ -165,7 +167,7 @@ export function loadAppConfig(
       timeoutMinutes: e.SANDBOX_TIMEOUT_MINUTES,
       registryHosts: e.SANDBOX_REGISTRY_HOSTS,
     },
-    coverage: { threshold: e.COVERAGE_THRESHOLD },
+    coverage: { threshold: e.COVERAGE_THRESHOLD, minGain: e.IMPROVEMENT_MIN_GAIN },
     secrets: { key: e.SECRETS_KEY, keyFile: path.join(dataDir, 'secrets.key') },
     ai: {
       apiKey: e.ANTHROPIC_API_KEY,

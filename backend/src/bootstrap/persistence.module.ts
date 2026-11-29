@@ -3,6 +3,10 @@ import {
   COVERAGE_REPORT_STORE,
   type CoverageReportStore,
 } from '../application/coverage/coverage-report.store.js';
+import {
+  IMPROVEMENT_STORE,
+  type ImprovementStore,
+} from '../application/improvement/improvement.store.js';
 import { JOB_STORE, type JobStore } from '../application/job/job.store.js';
 import {
   TEST_VARIABLE_STORE,
@@ -20,6 +24,7 @@ import {
   type SqliteHandle,
 } from '../infrastructure/persistence/sqlite/database.js';
 import { SqliteCoverageReportStore } from '../infrastructure/persistence/sqlite/sqlite-coverage-report.store.js';
+import { SqliteImprovementStore } from '../infrastructure/persistence/sqlite/sqlite-improvement.store.js';
 import { SqliteJobStore } from '../infrastructure/persistence/sqlite/sqlite-job.store.js';
 import { SqliteRepositoryStore } from '../infrastructure/persistence/sqlite/sqlite-repository.store.js';
 import { SqliteTestVariableStore } from '../infrastructure/persistence/sqlite/sqlite-test-variable.store.js';
@@ -56,6 +61,11 @@ import { APP_CONFIG, SQLITE } from './tokens.js';
       useFactory: (sqlite: SqliteHandle): JobStore => new SqliteJobStore(sqlite),
     },
     {
+      provide: IMPROVEMENT_STORE,
+      inject: [SQLITE],
+      useFactory: (sqlite: SqliteHandle): ImprovementStore => new SqliteImprovementStore(sqlite),
+    },
+    {
       provide: COVERAGE_REPORT_STORE,
       inject: [SQLITE],
       useFactory: (sqlite: SqliteHandle): CoverageReportStore =>
@@ -80,6 +90,7 @@ import { APP_CONFIG, SQLITE } from './tokens.js';
     SQLITE,
     REPOSITORY_STORE,
     JOB_STORE,
+    IMPROVEMENT_STORE,
     COVERAGE_REPORT_STORE,
     TEST_VARIABLE_STORE,
     WORKSPACES,

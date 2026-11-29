@@ -2,13 +2,24 @@ import type { CommitSha } from '../repository/commit-sha.js';
 import { DomainError } from '../shared/domain-error.js';
 import { JobTransitionError } from './job.errors.js';
 
-export const JOB_TYPES = ['sync', 'scan'] as const;
+export const JOB_TYPES = ['sync', 'scan', 'improve'] as const;
 export type JobType = (typeof JOB_TYPES)[number];
 
 export const JOB_STATUSES = ['queued', 'running', 'completed', 'failed'] as const;
 export type JobStatus = (typeof JOB_STATUSES)[number];
 
-export const JOB_STAGES = ['resolving', 'downloading', 'installing', 'testing'] as const;
+export const JOB_STAGES = [
+  'resolving',
+  'downloading',
+  'installing',
+  'testing',
+  'syncing',
+  'baselining',
+  'generating',
+  'validating',
+  'repairing',
+  'publishing',
+] as const;
 export type JobStage = (typeof JOB_STAGES)[number];
 
 export const MAX_JOB_ATTEMPTS = 3;
@@ -28,6 +39,7 @@ export interface JobState {
   readonly id: string;
   readonly repositoryId: string;
   readonly type: JobType;
+  readonly target: string | null;
   readonly status: JobStatus;
   readonly stage: JobStage | null;
   readonly attempts: number;
@@ -41,11 +53,12 @@ export interface JobState {
 export class Job {
   private constructor(private state: JobState) {}
 
-  static queue(repositoryId: string, type: JobType, now: Date): Job {
+  static queue(repositoryId: string, type: JobType, now: Date, target: string | null = null): Job {
     return new Job({
       id: crypto.randomUUID(),
       repositoryId,
       type,
+      target,
       status: 'queued',
       stage: null,
       attempts: 0,
@@ -71,6 +84,10 @@ export class Job {
 
   get type(): JobType {
     return this.state.type;
+  }
+
+  get target(): string | null {
+    return this.state.target;
   }
 
   get status(): JobStatus {

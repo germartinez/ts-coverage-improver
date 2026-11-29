@@ -4,7 +4,7 @@ import type { JobStore } from '../../../application/job/job.store.js';
 import { Job } from '../../../domain/job/job.js';
 import { CommitSha } from '../../../domain/repository/commit-sha.js';
 import { JobAlreadyActiveError } from '../../../domain/job/job.errors.js';
-import type { SqliteHandle } from './database.js';
+import type { AppDatabase, SqliteHandle } from './database.js';
 import { jobs } from './schema.js';
 import { isUniqueViolation } from './sqlite-errors.js';
 
@@ -16,27 +16,7 @@ export class SqliteJobStore implements JobStore {
   constructor(private readonly sqlite: SqliteHandle) {}
 
   add(job: Job): Promise<void> {
-    return run(() => {
-      try {
-        this.sqlite.db
-          .insert(jobs)
-          .values({
-            id: job.id,
-            repositoryId: job.repositoryId,
-            type: job.type,
-            status: job.status,
-            stage: job.stage,
-            attempts: job.attempts,
-            createdAt: job.createdAt,
-          })
-          .run();
-      } catch (error) {
-        if (!isUniqueViolation(error)) throw error;
-        const existing = this.findActiveId(job.repositoryId, job.type);
-        if (existing === undefined) throw error;
-        throw new JobAlreadyActiveError(job.type, existing);
-      }
-    });
+    return run(() => insertJob(this.sqlite.db, job));
   }
 
   findById(id: string): Promise<Job | undefined> {
@@ -124,6 +104,29 @@ export class SqliteJobStore implements JobStore {
     return run(() => claim.immediate());
   }
 
+  claimQueued(repositoryId: string, type: Job['type'], now: Date): Promise<Job | undefined> {
+    return run(() => {
+      const row = this.sqlite.db
+        .select()
+        .from(jobs)
+        .where(
+          and(eq(jobs.repositoryId, repositoryId), eq(jobs.type, type), eq(jobs.status, 'queued')),
+        )
+        .orderBy(asc(jobs.createdAt), asc(jobs.id))
+        .limit(1)
+        .get();
+      if (!row) return undefined;
+      const job = toJob(row);
+      job.start(now);
+      const claimed = this.sqlite.db
+        .update(jobs)
+        .set(toChanges(job))
+        .where(and(eq(jobs.id, job.id), eq(jobs.status, 'queued')))
+        .run().changes;
+      return claimed > 0 ? job : undefined;
+    });
+  }
+
   saveRunning(job: Job): Promise<boolean> {
     return run(
       () =>
@@ -157,20 +160,41 @@ export class SqliteJobStore implements JobStore {
     });
     return run(() => recover());
   }
+}
 
-  private findActiveId(repositoryId: string, type: Job['type']): string | undefined {
-    return this.sqlite.db
-      .select({ id: jobs.id })
-      .from(jobs)
-      .where(
-        and(
-          eq(jobs.repositoryId, repositoryId),
-          eq(jobs.type, type),
-          inArray(jobs.status, ['queued', 'running']),
-        ),
-      )
-      .get()?.id;
+export function insertJob(db: AppDatabase, job: Job): void {
+  try {
+    db.insert(jobs)
+      .values({
+        id: job.id,
+        repositoryId: job.repositoryId,
+        type: job.type,
+        target: job.target ?? '',
+        createdAt: job.createdAt,
+        ...toChanges(job),
+      })
+      .run();
+  } catch (error) {
+    if (!isUniqueViolation(error)) throw error;
+    const existing = findActiveId(db, job);
+    if (existing === undefined) throw error;
+    throw new JobAlreadyActiveError(job.type, existing);
   }
+}
+
+function findActiveId(db: AppDatabase, job: Job): string | undefined {
+  return db
+    .select({ id: jobs.id })
+    .from(jobs)
+    .where(
+      and(
+        eq(jobs.repositoryId, job.repositoryId),
+        eq(jobs.type, job.type),
+        eq(jobs.target, job.target ?? ''),
+        inArray(jobs.status, ['queued', 'running']),
+      ),
+    )
+    .get()?.id;
 }
 
 function toJob(row: JobRow): Job {
@@ -178,6 +202,7 @@ function toJob(row: JobRow): Job {
     id: row.id,
     repositoryId: row.repositoryId,
     type: row.type,
+    target: row.target === '' ? null : row.target,
     status: row.status,
     stage: row.stage,
     attempts: row.attempts,

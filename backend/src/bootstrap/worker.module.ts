@@ -9,6 +9,16 @@ import {
   type CoverageReportStore,
 } from '../application/coverage/coverage-report.store.js';
 import { COVERAGE_RUNNER, type CoverageRunner } from '../application/coverage/coverage-runner.js';
+import {
+  IMPROVEMENT_STORE,
+  type ImprovementStore,
+} from '../application/improvement/improvement.store.js';
+import { RunImprovementUseCase } from '../application/improvement/run-improvement.js';
+import {
+  PULL_REQUEST_PUBLISHER,
+  type PullRequestPublisher,
+} from '../application/improvement/pull-request.publisher.js';
+import { TEST_GENERATOR, type TestGenerator } from '../application/improvement/test-generator.js';
 import { ClaimNextJobUseCase } from '../application/job/claim-next-job.js';
 import { FailUnfinishedJobUseCase } from '../application/job/fail-unfinished-job.js';
 import { JOB_STORE, type JobStore } from '../application/job/job.store.js';
@@ -31,10 +41,15 @@ import {
 import { CoveragePolicy } from '../domain/coverage/coverage-policy.js';
 import { Percentage } from '../domain/coverage/coverage.js';
 import type { AppConfig } from '../infrastructure/config/app-config.js';
+import { AiGateway, anthropicUpstream } from '../infrastructure/ai/ai-gateway.js';
+import { ClaudeCodeTestGenerator } from '../infrastructure/ai/claude-code-test-generator.js';
+import { UnavailableTestGenerator } from '../infrastructure/ai/unavailable-test-generator.js';
 import { DockerCoverageRunner } from '../infrastructure/sandbox/docker-coverage-runner.js';
 import { JobWorker } from '../infrastructure/worker/job-worker.js';
 import { GitHubModule } from './github.module.js';
 import { APP_CONFIG } from './tokens.js';
+
+const AI_GATEWAY = Symbol('AI_GATEWAY');
 
 @Module({
   imports: [GitHubModule],
@@ -99,6 +114,96 @@ import { APP_CONFIG } from './tokens.js';
         ),
     },
     {
+      provide: AI_GATEWAY,
+      inject: [APP_CONFIG],
+      useFactory: ({ ai }: AppConfig): AiGateway | null =>
+        ai.apiKey
+          ? new AiGateway(
+              {
+                host: ai.gateway.host,
+                port: ai.gateway.port,
+                model: ai.model,
+                maxRequests: ai.maxRequests,
+                maxTokens: ai.maxTokens,
+                maxOutputTokens: ai.maxOutputTokens,
+              },
+              anthropicUpstream(ai.apiKey),
+            )
+          : null,
+    },
+    {
+      provide: TEST_GENERATOR,
+      inject: [APP_CONFIG, AI_GATEWAY],
+      useFactory: (config: AppConfig, gateway: AiGateway | null): TestGenerator =>
+        gateway
+          ? new ClaudeCodeTestGenerator(
+              config.workspacesDir,
+              {
+                sandboxImage: config.sandbox.image,
+                sandboxTimeoutMinutes: config.sandbox.timeoutMinutes,
+                aiImage: config.ai.image,
+                model: config.ai.model,
+                effort: config.ai.effort,
+                timeoutMinutes: config.ai.timeoutMinutes,
+                maxBudgetUsd: config.ai.maxBudgetUsd,
+                maxTurns: config.ai.maxTurns,
+                output: config.ai.output,
+                gatewayHost: config.ai.gateway.containerHost,
+                gatewayPort: config.ai.gateway.port,
+              },
+              gateway,
+            )
+          : new UnavailableTestGenerator(),
+    },
+    {
+      provide: RunImprovementUseCase,
+      inject: [
+        APP_CONFIG,
+        REPOSITORY_STORE,
+        JOB_STORE,
+        IMPROVEMENT_STORE,
+        COVERAGE_REPORT_STORE,
+        WORKSPACES,
+        TEST_VARIABLE_STORE,
+        COVERAGE_RUNNER,
+        RunSyncUseCase,
+        RunScanUseCase,
+        TEST_GENERATOR,
+        PULL_REQUEST_PUBLISHER,
+      ],
+      useFactory: (
+        config: AppConfig,
+        repositories: RepositoryStore,
+        jobs: JobStore,
+        improvements: ImprovementStore,
+        reports: CoverageReportStore,
+        workspaces: Workspaces,
+        variables: TestVariableStore,
+        runner: CoverageRunner,
+        runSync: RunSyncUseCase,
+        runScan: RunScanUseCase,
+        generator: TestGenerator,
+        publisher: PullRequestPublisher,
+      ) =>
+        new RunImprovementUseCase(
+          repositories,
+          jobs,
+          improvements,
+          reports,
+          workspaces,
+          variables,
+          runner,
+          { sync: runSync, scan: runScan },
+          generator,
+          {
+            coverageThreshold: Percentage.of(config.coverage.threshold),
+            minGain: Percentage.of(config.coverage.minGain),
+          },
+          config.ai.output,
+          publisher,
+        ),
+    },
+    {
       provide: JobWorker,
       inject: [
         APP_CONFIG,
@@ -107,6 +212,7 @@ import { APP_CONFIG } from './tokens.js';
         FailUnfinishedJobUseCase,
         RunSyncUseCase,
         RunScanUseCase,
+        RunImprovementUseCase,
       ],
       useFactory: (
         config: AppConfig,
@@ -115,25 +221,31 @@ import { APP_CONFIG } from './tokens.js';
         failUnfinishedJob: FailUnfinishedJobUseCase,
         runSync: RunSyncUseCase,
         runScan: RunScanUseCase,
+        runImprovement: RunImprovementUseCase,
       ) =>
         new JobWorker(
           claimNextJob,
           recoverInterruptedJobs,
           failUnfinishedJob,
-          { sync: runSync, scan: runScan },
+          { sync: runSync, scan: runScan, improve: runImprovement },
           config.worker.concurrency,
         ),
     },
   ],
 })
 export class WorkerModule implements OnApplicationBootstrap, BeforeApplicationShutdown {
-  constructor(@Inject(JobWorker) private readonly worker: JobWorker) {}
+  constructor(
+    @Inject(JobWorker) private readonly worker: JobWorker,
+    @Inject(AI_GATEWAY) private readonly gateway: AiGateway | null,
+  ) {}
 
-  onApplicationBootstrap(): Promise<void> {
-    return this.worker.start();
+  async onApplicationBootstrap(): Promise<void> {
+    await this.gateway?.start();
+    await this.worker.start();
   }
 
-  beforeApplicationShutdown(): Promise<void> {
-    return this.worker.stop();
+  async beforeApplicationShutdown(): Promise<void> {
+    await this.worker.stop();
+    await this.gateway?.stop();
   }
 }

@@ -30,6 +30,7 @@ export const jobs = sqliteTable(
       .notNull()
       .references(() => repositories.id, { onDelete: 'cascade' }),
     type: text('type', { enum: JOB_TYPES }).notNull(),
+    target: text('target').notNull().default(''),
     status: text('status', { enum: JOB_STATUSES }).notNull(),
     stage: text('stage', { enum: JOB_STAGES }),
     attempts: integer('attempts').notNull(),
@@ -43,8 +44,8 @@ export const jobs = sqliteTable(
     finishedAt: integer('finished_at', { mode: 'timestamp_ms' }),
   },
   (t) => [
-    uniqueIndex('jobs_one_active_per_repository')
-      .on(t.repositoryId, t.type)
+    uniqueIndex('jobs_one_active_per_target')
+      .on(t.repositoryId, t.type, t.target)
       .where(sql`status in ('queued', 'running')`),
     index('jobs_status_created_at').on(t.status, t.createdAt),
   ],
@@ -101,4 +102,23 @@ export const testVariables = sqliteTable(
     updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
   },
   (t) => [primaryKey({ columns: [t.repositoryId, t.name] })],
+);
+
+export const improvements = sqliteTable(
+  'improvements',
+  {
+    jobId: text('job_id')
+      .primaryKey()
+      .references(() => jobs.id, { onDelete: 'cascade' }),
+    repositoryId: text('repository_id')
+      .notNull()
+      .references(() => repositories.id, { onDelete: 'cascade' }),
+    targetPath: text('target_path').notNull(),
+    baseline: text('baseline'),
+    candidate: text('candidate'),
+    validation: text('validation'),
+    pullRequest: text('pull_request'),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (t) => [index('improvements_repository_created_at').on(t.repositoryId, t.createdAt)],
 );

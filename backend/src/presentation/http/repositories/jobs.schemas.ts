@@ -12,6 +12,7 @@ export function toJobResponse(job: Job): JobResponse {
     id: job.id,
     repositoryId: job.repositoryId,
     type: job.type,
+    target: job.target,
     status: job.status,
     stage: job.stage,
     attempts: job.attempts,

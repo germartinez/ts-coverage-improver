@@ -28,10 +28,25 @@ CREATE TABLE `file_coverage` (
 	FOREIGN KEY (`report_id`) REFERENCES `coverage_reports`(`id`) ON UPDATE no action ON DELETE cascade
 );
 --> statement-breakpoint
+CREATE TABLE `improvements` (
+	`job_id` text PRIMARY KEY NOT NULL,
+	`repository_id` text NOT NULL,
+	`target_path` text NOT NULL,
+	`baseline` text,
+	`candidate` text,
+	`validation` text,
+	`pull_request` text,
+	`created_at` integer NOT NULL,
+	FOREIGN KEY (`job_id`) REFERENCES `jobs`(`id`) ON UPDATE no action ON DELETE cascade,
+	FOREIGN KEY (`repository_id`) REFERENCES `repositories`(`id`) ON UPDATE no action ON DELETE cascade
+);
+--> statement-breakpoint
+CREATE INDEX `improvements_repository_created_at` ON `improvements` (`repository_id`,`created_at`);--> statement-breakpoint
 CREATE TABLE `jobs` (
 	`id` text PRIMARY KEY NOT NULL,
 	`repository_id` text NOT NULL,
 	`type` text NOT NULL,
+	`target` text DEFAULT '' NOT NULL,
 	`status` text NOT NULL,
 	`stage` text,
 	`attempts` integer NOT NULL,
@@ -46,7 +61,7 @@ CREATE TABLE `jobs` (
 	FOREIGN KEY (`repository_id`) REFERENCES `repositories`(`id`) ON UPDATE no action ON DELETE cascade
 );
 --> statement-breakpoint
-CREATE UNIQUE INDEX `jobs_one_active_per_repository` ON `jobs` (`repository_id`,`type`) WHERE status in ('queued', 'running');--> statement-breakpoint
+CREATE UNIQUE INDEX `jobs_one_active_per_target` ON `jobs` (`repository_id`,`type`,`target`) WHERE status in ('queued', 'running');--> statement-breakpoint
 CREATE INDEX `jobs_status_created_at` ON `jobs` (`status`,`created_at`);--> statement-breakpoint
 CREATE TABLE `repositories` (
 	`id` text PRIMARY KEY NOT NULL,
