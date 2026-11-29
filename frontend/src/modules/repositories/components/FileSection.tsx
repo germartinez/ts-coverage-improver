@@ -29,7 +29,7 @@ export function FileSection({ repositoryId, path }: { repositoryId: string; path
     return (
       <>
         <PageHeaderSkeleton back={`/repositories/${repositoryId}`} actions />
-        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto">
+        <div className="space-y-6">
           <FileDetails path={path} />
         </div>
       </>
@@ -57,7 +57,7 @@ export function FileSection({ repositoryId, path }: { repositoryId: string; path
           </Button>
         }
       />
-      <div className="min-h-0 flex-1 space-y-6 overflow-y-auto">
+      <div className="space-y-6">
         <FileDetails path={path} />
       </div>
     </>
