@@ -95,6 +95,10 @@ export interface TestVariableListResponse {
   readonly items: readonly TestVariableResponse[];
 }
 
+export interface SettingsResponse {
+  readonly coverageThreshold: number;
+}
+
 export interface DomainErrorResponse {
   readonly statusCode: number;
   readonly error: string;
