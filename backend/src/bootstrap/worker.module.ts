@@ -2,7 +2,7 @@ import { BaselineMeasurement } from '../application/improvement/baseline-measure
 import { CandidateBuilder } from '../application/improvement/candidate-builder.js';
 import { CandidateValidator } from '../application/improvement/candidate-validator.js';
 import { PullRequestPublishing } from '../application/improvement/pull-request-publishing.js';
-import { InlineJobs } from '../application/job/inline-jobs.js';
+import { CoverageMeasurement } from '../application/coverage/coverage-measurement.js';
 import {
   type BeforeApplicationShutdown,
   Inject,
@@ -94,31 +94,24 @@ const AI_GATEWAY = Symbol('AI_GATEWAY');
         new DockerCoverageRunner(config.workspacesDir, config.sandbox),
     },
     {
-      provide: RunScanUseCase,
-      inject: [
-        APP_CONFIG,
-        REPOSITORY_STORE,
-        JOB_STORE,
-        COVERAGE_REPORT_STORE,
-        COVERAGE_RUNNER,
-        TEST_VARIABLE_STORE,
-      ],
-      useFactory: (
-        config: AppConfig,
-        repositories: RepositoryStore,
-        jobs: JobStore,
-        reports: CoverageReportStore,
-        runner: CoverageRunner,
-        variables: TestVariableStore,
-      ) =>
-        new RunScanUseCase(
-          repositories,
-          jobs,
+      provide: CoverageMeasurement,
+      inject: [APP_CONFIG, COVERAGE_REPORT_STORE, COVERAGE_RUNNER],
+      useFactory: (config: AppConfig, reports: CoverageReportStore, runner: CoverageRunner) =>
+        new CoverageMeasurement(
           reports,
           runner,
           new CoveragePolicy(Percentage.of(config.coverage.threshold)),
-          variables,
         ),
+    },
+    {
+      provide: RunScanUseCase,
+      inject: [REPOSITORY_STORE, JOB_STORE, CoverageMeasurement, TEST_VARIABLE_STORE],
+      useFactory: (
+        repositories: RepositoryStore,
+        jobs: JobStore,
+        measurement: CoverageMeasurement,
+        variables: TestVariableStore,
+      ) => new RunScanUseCase(repositories, jobs, measurement, variables),
     },
     {
       provide: AI_GATEWAY,
@@ -169,42 +162,33 @@ const AI_GATEWAY = Symbol('AI_GATEWAY');
         REPOSITORY_STORE,
         JOB_STORE,
         IMPROVEMENT_STORE,
-        COVERAGE_REPORT_STORE,
         WORKSPACES,
         TEST_VARIABLE_STORE,
         COVERAGE_RUNNER,
-        RunSyncUseCase,
-        RunScanUseCase,
+        CoverageMeasurement,
         TEST_GENERATOR,
         PULL_REQUEST_PUBLISHER,
-        ID_GENERATOR,
       ],
       useFactory: (
         config: AppConfig,
         repositories: RepositoryStore,
         jobs: JobStore,
         improvements: ImprovementStore,
-        reports: CoverageReportStore,
         workspaces: Workspaces,
         variables: TestVariableStore,
         runner: CoverageRunner,
-        runSync: RunSyncUseCase,
-        runScan: RunScanUseCase,
+        measurement: CoverageMeasurement,
         generator: TestGenerator,
         publisher: PullRequestPublisher,
-        ids: IdGenerator,
-      ) => {
-        const inline = new InlineJobs(jobs, ids);
-        return new RunImprovementUseCase(
+      ) =>
+        new RunImprovementUseCase(
           repositories,
           jobs,
           improvements,
           workspaces,
           variables,
           {
-            inline,
-            sync: runSync,
-            baseline: new BaselineMeasurement(inline, runScan, reports, runner),
+            baseline: new BaselineMeasurement(measurement),
             generator,
             candidates: new CandidateBuilder(workspaces, config.ai.output),
             validator: new CandidateValidator(runner),
@@ -217,8 +201,7 @@ const AI_GATEWAY = Symbol('AI_GATEWAY');
             },
             maxFiles: config.ai.output.maxFiles,
           },
-        );
-      },
+        ),
     },
     {
       provide: JobWorker,

@@ -73,7 +73,6 @@ export type JobStage =
   | 'downloading'
   | 'installing'
   | 'testing'
-  | 'syncing'
   | 'baselining'
   | 'generating'
   | 'validating'

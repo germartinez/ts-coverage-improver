@@ -13,7 +13,6 @@ export const JOB_STAGES = [
   'downloading',
   'installing',
   'testing',
-  'syncing',
   'baselining',
   'generating',
   'validating',
@@ -25,7 +24,7 @@ export type JobStage = (typeof JOB_STAGES)[number];
 export const STAGES_OF: Readonly<Record<JobType, readonly JobStage[]>> = {
   sync: ['resolving', 'downloading'],
   scan: ['installing', 'testing'],
-  improve: ['syncing', 'baselining', 'generating', 'validating', 'repairing', 'publishing'],
+  improve: ['baselining', 'generating', 'validating', 'repairing', 'publishing'],
 };
 
 export const MAX_JOB_ATTEMPTS = 3;

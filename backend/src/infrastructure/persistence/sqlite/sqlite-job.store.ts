@@ -104,29 +104,6 @@ export class SqliteJobStore implements JobStore {
     return run(() => claim.immediate());
   }
 
-  claimQueued(repositoryId: string, type: Job['type'], now: Date): Promise<Job | undefined> {
-    return run(() => {
-      const row = this.sqlite.db
-        .select()
-        .from(jobs)
-        .where(
-          and(eq(jobs.repositoryId, repositoryId), eq(jobs.type, type), eq(jobs.status, 'queued')),
-        )
-        .orderBy(asc(jobs.createdAt), asc(jobs.id))
-        .limit(1)
-        .get();
-      if (!row) return undefined;
-      const job = toJob(row);
-      job.start(now);
-      const claimed = this.sqlite.db
-        .update(jobs)
-        .set(toChanges(job))
-        .where(and(eq(jobs.id, job.id), eq(jobs.status, 'queued')))
-        .run().changes;
-      return claimed > 0 ? job : undefined;
-    });
-  }
-
   saveRunning(job: Job): Promise<boolean> {
     return run(() => updateRunningJob(this.sqlite.db, job));
   }

@@ -9,7 +9,6 @@ import type { Improvement } from '../../domain/improvement/improvement.js';
 import type { AcceptancePolicy } from '../../domain/improvement/validation.js';
 import { type Job, type JobStage, toJobFailure } from '../../domain/job/job.js';
 import { RepositoryNotFoundError } from '../../domain/repository/repository.errors.js';
-import type { InlineJobs } from '../job/inline-jobs.js';
 import type { JobRunner } from '../job/job-runner.js';
 import type { JobStore } from '../job/job.store.js';
 import { redactError } from '../shared/redact.js';
@@ -25,13 +24,9 @@ import type { PullRequestPublishing } from './pull-request-publishing.js';
 import { repairFeedback } from './repair-feedback.js';
 import type { PreviousAttempt, TestGenerator } from './test-generator.js';
 
-export type { InlineScanRunner } from './baseline-measurement.js';
-
 const MAX_ATTEMPTS = 2;
 
 export interface ImprovementSteps {
-  readonly inline: InlineJobs;
-  readonly sync: JobRunner;
   readonly baseline: BaselineMeasurement;
   readonly generator: TestGenerator;
   readonly candidates: CandidateBuilder;
@@ -89,10 +84,14 @@ export class RunImprovementUseCase implements JobRunner {
     signal: AbortSignal,
     onSecrets: (values: readonly string[]) => void,
   ): Promise<void> {
-    const { inline, baseline, generator, candidates, validator } = this.steps;
-    await this.enter(job, 'syncing');
-    const sync = await inline.run(job.repositoryId, 'sync', this.steps.sync, signal);
-    if (!sync.result) throw new NotSyncedError(job.repositoryId);
+    const { baseline, generator, candidates, validator } = this.steps;
+    const sync = await this.jobs.findLatest(job.repositoryId, 'sync', 'completed');
+    if (!sync?.result) throw new NotSyncedError(job.repositoryId);
+    const snapshot = {
+      repositoryId: job.repositoryId,
+      snapshotId: sync.id,
+      commitSha: sync.result.commitSha,
+    };
     try {
       if (!(await this.workspaces.hasFile(sync.id, improvement.target.path))) {
         throw new TargetNotInSnapshotError(improvement.target.path);
@@ -102,7 +101,7 @@ export class RunImprovementUseCase implements JobRunner {
       const environment = await this.variables.environment(job.repositoryId);
       const secrets = Object.values(environment.values);
       onSecrets(secrets);
-      const measured = await baseline.measure(job.repositoryId, sync, environment, signal);
+      const measured = await baseline.measure(job.id, snapshot, environment, signal);
       const report = measured.report;
       if (report) improvement.recordBaseline(report);
       else improvement.recordUnmeasuredBaseline(measured.commitSha, measured.testRunner);
