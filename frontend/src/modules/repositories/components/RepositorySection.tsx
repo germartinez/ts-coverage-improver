@@ -7,7 +7,10 @@ import { Skeleton } from '@/shared/ui/skeleton';
 import { useQuery } from '@tanstack/react-query';
 import { ExternalLink } from 'lucide-react';
 import { repositoryQueries } from '../api/queries';
+import { useScan } from '../hooks/useScan';
 import { useSync } from '../hooks/useSync';
+import { isActive } from '../model/job';
+import { currentRepositoryJob } from '../model/steps';
 import { FilesTableSkeleton } from './FilesTable';
 import { RemoveRepositoryButton } from './RemoveRepositoryButton';
 import { RepositoryFilesSection } from './RepositoryFilesSection';
@@ -19,7 +22,9 @@ export type RepositoryTab = 'files' | 'test-variables';
 export function RepositorySection({ id, tab }: { id: string; tab: RepositoryTab }) {
   const { data: repository, error } = useQuery(repositoryQueries.detail(id));
   const sync = useSync(id);
+  const scan = useScan(id);
   const base = `/repositories/${id}`;
+  const running = isActive(currentRepositoryJob(sync.latest.data, scan.data));
 
   if (error) {
     return <ErrorAlert title="Could not load the repository" message={describeError(error)} />;
@@ -38,7 +43,7 @@ export function RepositorySection({ id, tab }: { id: string; tab: RepositoryTab 
                 <ExternalLink />
               </a>
             </Button>
-            <SyncButton sync={sync} />
+            <SyncButton sync={sync} running={running} />
           </div>
         </div>
       ) : (

@@ -5,7 +5,10 @@ import { repositoryKeys } from '../api/queries';
 export function useTestVariableMutations(repositoryId: string) {
   const queryClient = useQueryClient();
   const refresh = () =>
-    queryClient.invalidateQueries({ queryKey: repositoryKeys.testVariables(repositoryId) });
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: repositoryKeys.testVariables(repositoryId) }),
+      queryClient.invalidateQueries({ queryKey: repositoryKeys.latestScan(repositoryId) }),
+    ]);
 
   const set = useMutation({
     mutationFn: ({ name, value }: { name: string; value: string }) =>

@@ -4,6 +4,7 @@ import type {
   RepositoryFilesResponse as RepositoryFiles,
   RepositoryPageResponse as RepositoryPage,
   RepositoryResponse as Repository,
+  SettingsResponse as Settings,
   TestVariableListResponse as TestVariableList,
   TestVariableResponse as TestVariable,
 } from '@ts-coverage-improver/api-types';
@@ -21,10 +22,32 @@ export type {
 
 const one = (id: string) => `${BASE}/${encodeURIComponent(id)}`;
 
+export interface PageRequest {
+  readonly limit: number;
+  readonly offset: number;
+}
+
+export type FileKind = 'all' | 'coverable' | 'measured';
+
+export interface FilesRequest extends PageRequest {
+  readonly search?: string;
+  readonly path?: string;
+  readonly show?: FileKind;
+}
+
+function pageQuery({ limit, offset, ...filters }: FilesRequest): string {
+  const query = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+  for (const [key, value] of Object.entries(filters)) if (value) query.set(key, value);
+  return query.toString();
+}
+
 export const repositoriesApi = {
-  list(page: { limit: number; offset: number }, signal?: AbortSignal): Promise<RepositoryPage> {
-    const query = new URLSearchParams({ limit: String(page.limit), offset: String(page.offset) });
-    return request(`${BASE}?${query.toString()}`, { signal });
+  list(page: PageRequest, signal?: AbortSignal): Promise<RepositoryPage> {
+    return request(`${BASE}?${pageQuery(page)}`, { signal });
+  },
+
+  settings(signal?: AbortSignal): Promise<Settings> {
+    return request('/api/v1/settings', { signal });
   },
 
   get(id: string, signal?: AbortSignal): Promise<Repository> {
@@ -39,8 +62,8 @@ export const repositoriesApi = {
     return request(one(id), { method: 'DELETE' });
   },
 
-  files(id: string, signal?: AbortSignal): Promise<RepositoryFiles> {
-    return request(`${one(id)}/files`, { signal });
+  files(id: string, page: FilesRequest, signal?: AbortSignal): Promise<RepositoryFiles> {
+    return request(`${one(id)}/files?${pageQuery(page)}`, { signal });
   },
 
   sync(id: string): Promise<Job> {
@@ -50,6 +73,10 @@ export const repositoriesApi = {
   latestSync(id: string, signal?: AbortSignal, status?: Job['status']): Promise<Job> {
     const query = status ? `?${new URLSearchParams({ status }).toString()}` : '';
     return request(`${one(id)}/syncs/latest${query}`, { signal });
+  },
+
+  latestScan(id: string, signal?: AbortSignal): Promise<Job> {
+    return request(`${one(id)}/scans/latest`, { signal });
   },
 
   testVariables(id: string, signal?: AbortSignal): Promise<TestVariableList> {
