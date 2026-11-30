@@ -5,13 +5,17 @@ import {
   UnsafeInstallConfigError,
   UnsupportedPackageManagerError,
 } from '../../domain/coverage/coverage.errors.js';
+import { JEST_CONFIG_FILES } from '../../domain/improvement/setup-change.js';
+import {
+  LOCKFILES,
+  NPM_LOCKFILES,
+  PNPM_LOCKFILE,
+  YARN_LOCKFILE,
+} from '../../domain/improvement/validation.js';
 
 const MAX_MANIFEST_BYTES = 1024 * 1024;
 const MAX_LOCKFILE_BYTES = 64 * 1024 * 1024;
-const NPM_LOCKFILES = ['npm-shrinkwrap.json', 'package-lock.json'];
-const PNPM_LOCKFILE = 'pnpm-lock.yaml';
-const YARN_LOCKFILE = 'yarn.lock';
-const ALL_LOCKFILES = [...NPM_LOCKFILES, PNPM_LOCKFILE, YARN_LOCKFILE];
+const ALL_LOCKFILES = [...LOCKFILES];
 const PACKAGE_MANAGER_FIELD =
   /^(npm|pnpm|yarn)@(\d+)\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+sha(?:1|224|256|384|512)\.[0-9a-f]+)?$/;
 const UNSUPPORTED_PROTOCOLS: Record<PackageManager, RegExp> = {
@@ -41,9 +45,6 @@ const SAFE_PATH = /^[\w@.-]+(\/[\w@.-]+)*$/;
 const JEST_COMMAND = /(?:^|[\s;&|(])jest(?=$|[\s;&|)])/;
 const CONFIG_FLAG = /(?:^|[\s;&|(])jest\b[^&|;]*?\s(?:--config|-c)(?:=|\s+)([\w./-]+)/;
 const SCRIPT_REFERENCE = /(^|[\s;&|(])(?:npm|pnpm|yarn)\s+(?:run\s+)?([\w:.-]+)/g;
-const JEST_CONFIG_FILES = ['ts', 'mts', 'cts', 'js', 'mjs', 'cjs'].map(
-  (extension) => `jest.config.${extension}`,
-);
 
 export interface SetupFile {
   readonly path: string;

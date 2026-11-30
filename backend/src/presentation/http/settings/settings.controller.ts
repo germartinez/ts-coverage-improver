@@ -1,13 +1,13 @@
 import { Controller, Get } from '@nestjs/common';
 import type { SettingsResponse } from '@ts-coverage-improver/api-types';
-import { CoveragePolicy } from '../../../domain/coverage/coverage-policy.js';
+import { GetSettingsUseCase } from '../../../application/settings/get-settings.js';
 
 @Controller('settings')
 export class SettingsController {
-  constructor(private readonly policy: CoveragePolicy) {}
+  constructor(private readonly getSettings: GetSettingsUseCase) {}
 
   @Get()
   get(): SettingsResponse {
-    return { coverageThreshold: this.policy.threshold.value };
+    return this.getSettings.execute();
   }
 }

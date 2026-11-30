@@ -12,15 +12,19 @@ import {
   type RepositoryStore,
 } from '../application/repository/repository.store.js';
 import { ImprovementsController } from '../presentation/http/improvements/improvements.controller.js';
+import { ID_GENERATOR, type IdGenerator } from '../application/shared/id-generator.js';
 
 @Module({
   controllers: [ImprovementsController],
   providers: [
     {
       provide: RequestImprovementUseCase,
-      inject: [REPOSITORY_STORE, IMPROVEMENT_STORE],
-      useFactory: (repositories: RepositoryStore, improvements: ImprovementStore) =>
-        new RequestImprovementUseCase(repositories, improvements),
+      inject: [REPOSITORY_STORE, IMPROVEMENT_STORE, ID_GENERATOR],
+      useFactory: (
+        repositories: RepositoryStore,
+        improvements: ImprovementStore,
+        ids: IdGenerator,
+      ) => new RequestImprovementUseCase(repositories, improvements, ids),
     },
     {
       provide: ListImprovementsUseCase,

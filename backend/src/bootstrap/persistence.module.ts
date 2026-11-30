@@ -12,7 +12,7 @@ import {
   TEST_VARIABLE_STORE,
   type TestVariableStore,
 } from '../application/repository/test-variable.store.js';
-import { WORKSPACES, type Workspaces } from '../application/job/workspaces.js';
+import { WORKSPACES, type Workspaces } from '../application/workspace/workspaces.js';
 import {
   REPOSITORY_STORE,
   type RepositoryStore,
@@ -31,10 +31,13 @@ import { SqliteTestVariableStore } from '../infrastructure/persistence/sqlite/sq
 import { loadSecretKey, SecretCipher } from '../infrastructure/secrets/secret-cipher.js';
 import { FileSystemWorkspaces } from '../infrastructure/workspace/file-system-workspaces.js';
 import { APP_CONFIG, SQLITE } from './tokens.js';
+import { ID_GENERATOR, type IdGenerator } from '../application/shared/id-generator.js';
+import { RandomIdGenerator } from '../infrastructure/ids/random-id-generator.js';
 
 @Global()
 @Module({
   providers: [
+    { provide: ID_GENERATOR, useFactory: (): IdGenerator => new RandomIdGenerator() },
     {
       provide: SQLITE,
       inject: [APP_CONFIG],
@@ -87,6 +90,7 @@ import { APP_CONFIG, SQLITE } from './tokens.js';
     },
   ],
   exports: [
+    ID_GENERATOR,
     SQLITE,
     REPOSITORY_STORE,
     JOB_STORE,

@@ -1,6 +1,6 @@
 import type { CommitSha } from '../repository/commit-sha.js';
 import { DomainError } from '../shared/domain-error.js';
-import { JobTransitionError } from './job.errors.js';
+import { JobResultError, JobStageError, JobTransitionError } from './job.errors.js';
 
 export const JOB_TYPES = ['sync', 'scan', 'improve'] as const;
 export type JobType = (typeof JOB_TYPES)[number];
@@ -21,6 +21,12 @@ export const JOB_STAGES = [
   'publishing',
 ] as const;
 export type JobStage = (typeof JOB_STAGES)[number];
+
+export const STAGES_OF: Readonly<Record<JobType, readonly JobStage[]>> = {
+  sync: ['resolving', 'downloading'],
+  scan: ['installing', 'testing'],
+  improve: ['syncing', 'baselining', 'generating', 'validating', 'repairing', 'publishing'],
+};
 
 export const MAX_JOB_ATTEMPTS = 3;
 
@@ -53,9 +59,15 @@ export interface JobState {
 export class Job {
   private constructor(private state: JobState) {}
 
-  static queue(repositoryId: string, type: JobType, now: Date, target: string | null = null): Job {
+  static queue(
+    id: string,
+    repositoryId: string,
+    type: JobType,
+    now: Date,
+    target: string | null = null,
+  ): Job {
     return new Job({
-      id: crypto.randomUUID(),
+      id,
       repositoryId,
       type,
       target,
@@ -144,11 +156,17 @@ export class Job {
 
   enterStage(stage: JobStage): void {
     this.require('running', `enter ${stage}`);
+    if (!STAGES_OF[this.state.type].includes(stage)) {
+      throw new JobStageError(this.state.id, this.state.type, stage);
+    }
     this.state = { ...this.state, stage };
   }
 
   complete(result: SyncResult | null, now: Date): void {
     this.require('running', 'complete');
+    if ((this.state.type === 'sync') !== (result !== null)) {
+      throw new JobResultError(this.state.id, this.state.type);
+    }
     this.state = { ...this.state, status: 'completed', stage: null, result, finishedAt: now };
   }
 

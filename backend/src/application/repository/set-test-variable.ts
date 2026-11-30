@@ -1,3 +1,4 @@
+import type { IdGenerator } from '../shared/id-generator.js';
 import { RepositoryNotFoundError } from '../../domain/repository/repository.errors.js';
 import {
   TestVariableIsCredentialError,
@@ -19,6 +20,7 @@ export class SetTestVariableUseCase {
     private readonly variables: TestVariableStore,
     private readonly jobs: JobStore,
     private readonly forbiddenValues: readonly string[],
+    private readonly ids: IdGenerator,
   ) {}
 
   async execute(repositoryId: string, name: string, value: string): Promise<TestVariableSummary> {
@@ -36,7 +38,7 @@ export class SetTestVariableUseCase {
     const now = new Date();
     await this.variables.set(repositoryId, variable, now);
     if (await this.jobs.findLatest(repositoryId, 'sync', 'completed')) {
-      await queueScan(this.jobs, repositoryId);
+      await queueScan(this.jobs, this.ids, repositoryId);
     }
     return { name: variable.name.value, updatedAt: now };
   }

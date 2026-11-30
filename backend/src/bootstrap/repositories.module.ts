@@ -6,9 +6,9 @@ import {
 import { GetLatestScanUseCase } from '../application/job/get-latest-scan.js';
 import { GetLatestSyncUseCase } from '../application/job/get-latest-sync.js';
 import { JOB_STORE, type JobStore } from '../application/job/job.store.js';
-import { RemoveRepositoryWorkspacesUseCase } from '../application/job/remove-repository-workspaces.js';
+import { RemoveRepositoryWorkspacesUseCase } from '../application/workspace/remove-repository-workspaces.js';
 import { RequestSyncUseCase } from '../application/job/request-sync.js';
-import { WORKSPACES, type Workspaces } from '../application/job/workspaces.js';
+import { WORKSPACES, type Workspaces } from '../application/workspace/workspaces.js';
 import { GetRepositoryUseCase } from '../application/repository/get-repository.js';
 import { ListRepositoriesUseCase } from '../application/repository/list-repositories.js';
 import { ListRepositoryFilesUseCase } from '../application/repository/list-repository-files.js';
@@ -36,6 +36,7 @@ import { RepositoriesController } from '../presentation/http/repositories/reposi
 import { TestVariablesController } from '../presentation/http/repositories/test-variables.controller.js';
 import { GitHubModule } from './github.module.js';
 import { APP_CONFIG } from './tokens.js';
+import { ID_GENERATOR, type IdGenerator } from '../application/shared/id-generator.js';
 
 @Module({
   imports: [GitHubModule],
@@ -43,8 +44,9 @@ import { APP_CONFIG } from './tokens.js';
   providers: [
     {
       provide: RegisterRepositoryUseCase,
-      inject: [REPOSITORY_STORE],
-      useFactory: (store: RepositoryStore) => new RegisterRepositoryUseCase(store),
+      inject: [REPOSITORY_STORE, ID_GENERATOR],
+      useFactory: (store: RepositoryStore, ids: IdGenerator) =>
+        new RegisterRepositoryUseCase(store, ids),
     },
     {
       provide: ListRepositoriesUseCase,
@@ -94,8 +96,9 @@ import { APP_CONFIG } from './tokens.js';
     },
     {
       provide: RequestSyncUseCase,
-      inject: [REPOSITORY_STORE, JOB_STORE],
-      useFactory: (store: RepositoryStore, jobs: JobStore) => new RequestSyncUseCase(store, jobs),
+      inject: [REPOSITORY_STORE, JOB_STORE, ID_GENERATOR],
+      useFactory: (store: RepositoryStore, jobs: JobStore, ids: IdGenerator) =>
+        new RequestSyncUseCase(store, jobs, ids),
     },
     {
       provide: ListTestVariablesUseCase,
@@ -105,25 +108,31 @@ import { APP_CONFIG } from './tokens.js';
     },
     {
       provide: SetTestVariableUseCase,
-      inject: [REPOSITORY_STORE, TEST_VARIABLE_STORE, JOB_STORE, APP_CONFIG],
+      inject: [REPOSITORY_STORE, TEST_VARIABLE_STORE, JOB_STORE, APP_CONFIG, ID_GENERATOR],
       useFactory: (
         store: RepositoryStore,
         variables: TestVariableStore,
         jobs: JobStore,
         config: AppConfig,
+        ids: IdGenerator,
       ) =>
         new SetTestVariableUseCase(
           store,
           variables,
           jobs,
           [config.github.token, config.ai.apiKey].filter((value) => value !== undefined),
+          ids,
         ),
     },
     {
       provide: RemoveTestVariableUseCase,
-      inject: [REPOSITORY_STORE, TEST_VARIABLE_STORE, JOB_STORE],
-      useFactory: (store: RepositoryStore, variables: TestVariableStore, jobs: JobStore) =>
-        new RemoveTestVariableUseCase(store, variables, jobs),
+      inject: [REPOSITORY_STORE, TEST_VARIABLE_STORE, JOB_STORE, ID_GENERATOR],
+      useFactory: (
+        store: RepositoryStore,
+        variables: TestVariableStore,
+        jobs: JobStore,
+        ids: IdGenerator,
+      ) => new RemoveTestVariableUseCase(store, variables, jobs, ids),
     },
     {
       provide: GetLatestScanUseCase,

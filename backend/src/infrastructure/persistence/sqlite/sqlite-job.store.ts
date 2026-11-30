@@ -128,16 +128,7 @@ export class SqliteJobStore implements JobStore {
   }
 
   saveRunning(job: Job): Promise<boolean> {
-    return run(
-      () =>
-        this.sqlite.db
-          .update(jobs)
-          .set(toChanges(job))
-          .where(
-            and(eq(jobs.id, job.id), eq(jobs.status, 'running'), eq(jobs.attempts, job.attempts)),
-          )
-          .run().changes > 0,
-    );
+    return run(() => updateRunningJob(this.sqlite.db, job));
   }
 
   recoverInterrupted(now: Date): Promise<number> {
@@ -237,4 +228,14 @@ function toChanges(job: Job) {
     failureCode: job.failure?.code ?? null,
     failureMessage: job.failure?.message ?? null,
   };
+}
+
+export function updateRunningJob(db: AppDatabase, job: Job): boolean {
+  return (
+    db
+      .update(jobs)
+      .set(toChanges(job))
+      .where(and(eq(jobs.id, job.id), eq(jobs.status, 'running'), eq(jobs.attempts, job.attempts)))
+      .run().changes > 0
+  );
 }

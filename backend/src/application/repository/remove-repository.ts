@@ -1,5 +1,5 @@
 import { RepositoryNotFoundError } from '../../domain/repository/repository.errors.js';
-import type { RemoveRepositoryWorkspacesUseCase } from '../job/remove-repository-workspaces.js';
+import type { RemoveRepositoryWorkspacesUseCase } from '../workspace/remove-repository-workspaces.js';
 import type { RepositoryStore } from './repository.store.js';
 
 export class RemoveRepositoryUseCase {

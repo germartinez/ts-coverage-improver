@@ -67,8 +67,8 @@ export class AiBudgetExceededError extends RuleViolationError {
 export class AiSandboxImageMissingError extends RuleViolationError {
   readonly code = 'AI_IMAGE_MISSING';
 
-  constructor(image: string) {
-    super(`The AI sandbox image ${image} is not built; run npm run sandbox:build-ai -w backend`);
+  constructor(image: string, remedy: string) {
+    super(`The AI sandbox image ${image} is not built; ${remedy}`);
   }
 }
 
@@ -149,18 +149,16 @@ export class ValidationFailedError extends RuleViolationError {
 export class PublishUnavailableError extends RuleViolationError {
   readonly code = 'PUBLISH_UNAVAILABLE';
 
-  constructor() {
-    super('Opening pull requests needs GITHUB_TOKEN with write access to the repository');
+  constructor(remedy: string) {
+    super(`No credentials to open pull requests: ${remedy}`);
   }
 }
 
 export class PublishForbiddenError extends RuleViolationError {
   readonly code = 'PUBLISH_FORBIDDEN';
 
-  constructor(repository: string) {
-    super(
-      `GITHUB_TOKEN cannot create branches or pull requests in ${repository}: a classic token needs the public_repo or repo scope, a fine-grained token Contents and Pull requests write access`,
-    );
+  constructor(repository: string, remedy: string) {
+    super(`The credentials cannot create branches or pull requests in ${repository}: ${remedy}`);
   }
 }
 

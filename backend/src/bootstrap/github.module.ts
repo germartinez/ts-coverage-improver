@@ -2,7 +2,7 @@ import { Module } from '@nestjs/common';
 import {
   REPOSITORY_ARCHIVE_SOURCE,
   type RepositoryArchiveSource,
-} from '../application/job/repository-archive.js';
+} from '../application/workspace/repository-archive.js';
 import {
   REPOSITORY_FILES_SOURCE,
   type RepositoryFilesSource,

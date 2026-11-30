@@ -10,7 +10,7 @@ export const DEFAULT_CANDIDATE_LIMITS: CandidateLimits = { maxFiles: 5, maxBytes
 const MAX_PATH_LENGTH = 512;
 
 const SEGMENT = /^[\w@+\-[\]().]+$/;
-const TEST_FILE = /\.(?:test|spec)\.(?:ts|tsx|mts|cts)$/;
+export const TEST_FILE = /\.(?:test|spec)\.(?:ts|tsx|mts|cts)$/;
 const FOCUSED_OR_SKIPPED =
   /\b(?:describe|it|test|suite|context)\s*\.\s*(?:only|skip)\b|\b(?:fdescribe|fit|xdescribe|xit|xtest)\s*\(/;
 const RESULT_FILES =

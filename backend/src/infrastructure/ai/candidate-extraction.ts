@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { type CandidateLimits, MAX_SETUP_FILES } from '../../domain/improvement/candidate.js';
+import {
+  type CandidateLimits,
+  MAX_SETUP_FILES,
+  TEST_FILE,
+} from '../../domain/improvement/candidate.js';
+import { MANIFEST_FILE, SETUP_CONFIG_FILE } from '../../domain/improvement/setup-change.js';
 import { CandidateRejectedError } from '../../domain/improvement/improvement.errors.js';
 
 export const EXTRACT_BEGIN = '__TS_COVERAGE_CANDIDATE_BEGIN__';
@@ -11,9 +16,10 @@ const path = require('path');
 const [, src, work, maxBytesArg, maxTestsArg, begin, end] = process.argv;
 const maxBytes = Number(maxBytesArg);
 const maxTests = Number(maxTestsArg);
-const TEST = /\\.(?:test|spec)\\.(?:ts|tsx|mts|cts)$/;
-const SETUP = /^(?:jest\\.config\\.(?:ts|mts|cts|js|mjs|cjs)|package\\.json)$/;
-const allowed = (name) => TEST.test(name) || SETUP.test(name);
+const TEST = new RegExp(${JSON.stringify(TEST_FILE.source)});
+const CONFIG = new RegExp(${JSON.stringify(SETUP_CONFIG_FILE.source)});
+const MANIFEST = ${JSON.stringify(MANIFEST_FILE)};
+const allowed = (name) => TEST.test(name) || CONFIG.test(name) || name === MANIFEST;
 const SKIP = new Set(['node_modules', '.git']);
 const MAX_ENTRIES = 200000;
 const result = { tests: [], modified: 0, other: 0, deleted: 0, truncated: false, tooManyTests: false };

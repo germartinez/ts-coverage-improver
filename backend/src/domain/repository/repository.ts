@@ -9,8 +9,8 @@ export interface RepositoryState {
 export class Repository {
   private constructor(private readonly state: RepositoryState) {}
 
-  static register(name: RepositoryName, now: Date): Repository {
-    return new Repository({ id: crypto.randomUUID(), name, createdAt: now });
+  static register(id: string, name: RepositoryName, now: Date): Repository {
+    return new Repository({ id, name, createdAt: now });
   }
 
   static restore(state: RepositoryState): Repository {

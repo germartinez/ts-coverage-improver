@@ -1,4 +1,4 @@
-import type { RepositoryArchiveSource } from '../../application/job/repository-archive.js';
+import type { RepositoryArchiveSource } from '../../application/workspace/repository-archive.js';
 import { CommitSha } from '../../domain/repository/commit-sha.js';
 import type { RepositoryName } from '../../domain/repository/repository-name.js';
 import { RepositoryEmptyError } from '../../domain/repository/repository.errors.js';

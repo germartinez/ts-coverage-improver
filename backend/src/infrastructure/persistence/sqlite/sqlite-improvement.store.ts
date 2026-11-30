@@ -6,6 +6,7 @@ import {
   COVERAGE_METRICS,
   CoverageCount,
   type CoverageMetrics,
+  FileCoverage,
 } from '../../../domain/coverage/coverage.js';
 import { Candidate, CandidateFile } from '../../../domain/improvement/candidate.js';
 import { Improvement, type ImprovementBaseline } from '../../../domain/improvement/improvement.js';
@@ -16,7 +17,7 @@ import type { Job } from '../../../domain/job/job.js';
 import { CommitSha } from '../../../domain/repository/commit-sha.js';
 import type { SqliteHandle } from './database.js';
 import { improvements } from './schema.js';
-import { insertJob } from './sqlite-job.store.js';
+import { insertJob, updateRunningJob } from './sqlite-job.store.js';
 
 type ImprovementRow = typeof improvements.$inferSelect;
 
@@ -39,6 +40,7 @@ const baselineSchema = z.strictObject({
     failedSuites: z.number().int().nonnegative(),
   }),
   testRunner: z.boolean().default(true),
+  files: z.array(z.strictObject({ path: z.string(), metrics })).default([]),
 });
 
 const candidateSchema = z.array(
@@ -49,9 +51,11 @@ const candidateSchema = z.array(
   }),
 );
 
-const validationSchema = baselineSchema.omit({ commitSha: true, testRunner: true }).extend({
-  lockfile: z.strictObject({ path: z.string(), content: z.string() }).nullable().default(null),
-});
+const validationSchema = baselineSchema
+  .omit({ commitSha: true, testRunner: true, files: true })
+  .extend({
+    lockfile: z.strictObject({ path: z.string(), content: z.string() }).nullable().default(null),
+  });
 
 const pullRequestSchema = z.strictObject({
   number: z.number(),
@@ -84,18 +88,29 @@ export class SqliteImprovementStore implements ImprovementStore {
   }
 
   save(improvement: Improvement): Promise<void> {
-    return run(() => {
-      this.sqlite.db
-        .update(improvements)
-        .set({
-          baseline: serializeBaseline(improvement.baseline),
-          candidate: serializeCandidate(improvement.candidate),
-          validation: serializeValidation(improvement.validation),
-          pullRequest: serializePullRequest(improvement.pullRequest),
-        })
-        .where(eq(improvements.jobId, improvement.id))
-        .run();
+    return run(() => this.update(improvement));
+  }
+
+  saveWithRunningJob(improvement: Improvement, job: Job): Promise<boolean> {
+    const save = this.sqlite.connection.transaction(() => {
+      if (!updateRunningJob(this.sqlite.db, job)) return false;
+      this.update(improvement);
+      return true;
     });
+    return run(() => save());
+  }
+
+  private update(improvement: Improvement): void {
+    this.sqlite.db
+      .update(improvements)
+      .set({
+        baseline: serializeBaseline(improvement.baseline),
+        candidate: serializeCandidate(improvement.candidate),
+        validation: serializeValidation(improvement.validation),
+        pullRequest: serializePullRequest(improvement.pullRequest),
+      })
+      .where(eq(improvements.jobId, improvement.id))
+      .run();
   }
 
   findById(id: string): Promise<Improvement | undefined> {
@@ -146,6 +161,7 @@ function serializeBaseline(baseline: ImprovementBaseline | null): string | null 
     totals: pairs(baseline.totals),
     tests: baseline.tests,
     testRunner: baseline.testRunner,
+    files: baseline.files.map((file) => ({ path: file.path, metrics: pairs(file.metrics) })),
   });
 }
 
@@ -215,6 +231,7 @@ function toImprovement(row: ImprovementRow): Improvement {
       totals: toMetrics(parsed.totals),
       tests: parsed.tests,
       testRunner: parsed.testRunner,
+      files: parsed.files.map((file) => FileCoverage.of(file.path, toMetrics(file.metrics))),
     },
     candidate: row.candidate === null ? null : toCandidate(row.candidate),
     validation: row.validation === null ? null : toValidation(row.validation),

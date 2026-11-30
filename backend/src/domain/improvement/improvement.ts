@@ -1,7 +1,7 @@
 import {
   type CoverageMetrics,
   type CoverageReport,
-  type FileCoverage,
+  FileCoverage,
   type TestTotals,
   totalCoverage,
 } from '../coverage/coverage.js';
@@ -25,6 +25,7 @@ export interface ImprovementBaseline {
   readonly totals: CoverageMetrics;
   readonly tests: TestTotals;
   readonly testRunner: boolean;
+  readonly files: readonly FileCoverage[];
 }
 
 export interface ImprovementState {
@@ -102,6 +103,7 @@ export class Improvement {
       totals: report.totals(),
       tests: report.tests,
       testRunner: true,
+      files: report.files.map((file) => FileCoverage.of(file.path, file.metrics)),
     });
   }
 
@@ -112,6 +114,7 @@ export class Improvement {
       totals: totalCoverage([]),
       tests: NO_TESTS,
       testRunner,
+      files: [],
     });
   }
 
@@ -128,11 +131,7 @@ export class Improvement {
     this.state = { ...this.state, candidate, validation: null };
   }
 
-  accept(
-    run: ValidationRun,
-    policy: AcceptancePolicy,
-    baselineFiles: readonly FileCoverage[],
-  ): void {
+  accept(run: ValidationRun, policy: AcceptancePolicy): void {
     this.requireNoPullRequest();
     const { baseline, candidate } = this.state;
     if (!baseline || !candidate) {
@@ -147,7 +146,7 @@ export class Improvement {
       candidate.tests.map((file) => file.path),
       run,
       policy,
-      baselineFiles,
+      baseline.files,
       candidate.files.some((file) => file.kind === 'manifest'),
     );
     this.state = { ...this.state, validation };

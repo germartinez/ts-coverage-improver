@@ -37,3 +37,23 @@ export class JobTransitionError extends RuleViolationError {
     super(`Job ${id} cannot ${action} while ${status}`);
   }
 }
+
+export class JobStageError extends RuleViolationError {
+  readonly code = 'JOB_INVALID_STAGE';
+
+  constructor(id: string, type: string, stage: string) {
+    super(`Job ${id} is a ${type} job and has no ${stage} stage`);
+  }
+}
+
+export class JobResultError extends RuleViolationError {
+  readonly code = 'JOB_INVALID_RESULT';
+
+  constructor(id: string, type: string) {
+    super(
+      type === 'sync'
+        ? `Sync job ${id} must complete with the synced commit`
+        : `Job ${id} is a ${type} job and completes without a sync result`,
+    );
+  }
+}

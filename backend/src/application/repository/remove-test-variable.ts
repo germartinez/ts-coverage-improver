@@ -1,3 +1,4 @@
+import type { IdGenerator } from '../shared/id-generator.js';
 import { RepositoryNotFoundError } from '../../domain/repository/repository.errors.js';
 import { TestVariableNotFoundError } from '../../domain/repository/test-variable.errors.js';
 import { TestVariableName } from '../../domain/repository/test-variable.js';
@@ -11,6 +12,7 @@ export class RemoveTestVariableUseCase {
     private readonly repositories: RepositoryStore,
     private readonly variables: TestVariableStore,
     private readonly jobs: JobStore,
+    private readonly ids: IdGenerator,
   ) {}
 
   async execute(repositoryId: string, name: string): Promise<void> {
@@ -21,7 +23,7 @@ export class RemoveTestVariableUseCase {
       throw new TestVariableNotFoundError(name);
     }
     if (await this.jobs.findLatest(repositoryId, 'sync', 'completed')) {
-      await queueScan(this.jobs, repositoryId);
+      await queueScan(this.jobs, this.ids, repositoryId);
     }
   }
 }

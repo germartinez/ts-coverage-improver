@@ -1,3 +1,4 @@
+import type { IdGenerator } from '../shared/id-generator.js';
 import { ArchiveUnreadableError } from '../../domain/job/job.errors.js';
 import { type Job, toJobFailure } from '../../domain/job/job.js';
 import { canReuseWorkspace, workspacesToDiscard } from '../../domain/job/sync-policy.js';
@@ -8,8 +9,8 @@ import type { RepositoryStore } from '../repository/repository.store.js';
 import type { JobRunner } from './job-runner.js';
 import type { JobStore } from './job.store.js';
 import { queueScan } from './queue-scan.js';
-import type { RepositoryArchiveSource } from './repository-archive.js';
-import type { WorkspaceContents, Workspaces } from './workspaces.js';
+import type { RepositoryArchiveSource } from '../workspace/repository-archive.js';
+import type { WorkspaceContents, Workspaces } from '../workspace/workspaces.js';
 
 export class RunSyncUseCase implements JobRunner {
   constructor(
@@ -17,6 +18,7 @@ export class RunSyncUseCase implements JobRunner {
     private readonly jobs: JobStore,
     private readonly archives: RepositoryArchiveSource,
     private readonly workspaces: Workspaces,
+    private readonly ids: IdGenerator,
   ) {}
 
   async execute(job: Job, signal: AbortSignal): Promise<void> {
@@ -50,7 +52,7 @@ export class RunSyncUseCase implements JobRunner {
       await Promise.all(
         workspacesToDiscard(job, finished).map((old) => this.workspaces.remove(old.id)),
       );
-      await queueScan(this.jobs, job.repositoryId);
+      await queueScan(this.jobs, this.ids, job.repositoryId);
     }
   }
 

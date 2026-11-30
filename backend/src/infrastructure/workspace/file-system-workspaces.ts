@@ -3,7 +3,7 @@ import * as path from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { extract, type ReadEntry } from 'tar';
-import type { WorkspaceContents, Workspaces } from '../../application/job/workspaces.js';
+import type { WorkspaceContents, Workspaces } from '../../application/workspace/workspaces.js';
 import { ArchiveRejectedError, ArchiveUnreadableError } from '../../domain/job/job.errors.js';
 
 export interface ExtractionLimits {

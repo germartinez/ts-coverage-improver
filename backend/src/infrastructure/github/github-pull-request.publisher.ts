@@ -31,17 +31,21 @@ const pullSchema = z.object({
   title: z.string(),
 });
 
+const MISSING_TOKEN = 'set GITHUB_TOKEN to a token with write access to the repository';
+const MISSING_SCOPES =
+  'GITHUB_TOKEN needs the public_repo or repo scope (classic token), or Contents and Pull requests write access (fine-grained token)';
+
 export class GitHubPullRequestPublisher implements PullRequestPublisher {
   private readonly logger = new Logger(GitHubPullRequestPublisher.name);
 
   constructor(private readonly github: GitHubApi) {}
 
   async publish(draft: PullRequestDraft, signal: AbortSignal): Promise<PublishedPullRequest> {
-    if (!this.github.hasToken) throw new PublishUnavailableError();
+    if (!this.github.hasToken) throw new PublishUnavailableError(MISSING_TOKEN);
     const name = draft.repository;
     const repository = await this.read(name, '', repositorySchema, signal);
     if (repository.permissions && !repository.permissions.push) {
-      throw new PublishForbiddenError(name.fullName);
+      throw new PublishForbiddenError(name.fullName, MISSING_SCOPES);
     }
     const head = await this.branchHead(name, draft.branch, signal);
     if (head) await this.requireOwnCommit(draft, head, signal);
@@ -200,7 +204,8 @@ export class GitHubPullRequestPublisher implements PullRequestPublisher {
       (response.status === 403 && response.headers.get('x-ratelimit-remaining') === '0');
     if (rateLimited)
       throw new PublishFailedError('the GitHub rate limit was reached; try again later');
-    if ([401, 403, 404].includes(response.status)) throw new PublishForbiddenError(name.fullName);
+    if ([401, 403, 404].includes(response.status))
+      throw new PublishForbiddenError(name.fullName, MISSING_SCOPES);
     throw new PublishFailedError(`GitHub answered ${response.status}`);
   }
 }

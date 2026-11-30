@@ -1,4 +1,4 @@
-import type { JobStore } from './job.store.js';
+import type { JobStore } from '../job/job.store.js';
 import type { Workspaces } from './workspaces.js';
 
 export class RemoveRepositoryWorkspacesUseCase {

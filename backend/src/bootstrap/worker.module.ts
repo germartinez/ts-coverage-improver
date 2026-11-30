@@ -1,3 +1,8 @@
+import { BaselineMeasurement } from '../application/improvement/baseline-measurement.js';
+import { CandidateBuilder } from '../application/improvement/candidate-builder.js';
+import { CandidateValidator } from '../application/improvement/candidate-validator.js';
+import { PullRequestPublishing } from '../application/improvement/pull-request-publishing.js';
+import { InlineJobs } from '../application/job/inline-jobs.js';
 import {
   type BeforeApplicationShutdown,
   Inject,
@@ -26,10 +31,10 @@ import { RecoverInterruptedJobsUseCase } from '../application/job/recover-interr
 import {
   REPOSITORY_ARCHIVE_SOURCE,
   type RepositoryArchiveSource,
-} from '../application/job/repository-archive.js';
+} from '../application/workspace/repository-archive.js';
 import { RunScanUseCase } from '../application/job/run-scan.js';
 import { RunSyncUseCase } from '../application/job/run-sync.js';
-import { WORKSPACES, type Workspaces } from '../application/job/workspaces.js';
+import { WORKSPACES, type Workspaces } from '../application/workspace/workspaces.js';
 import {
   TEST_VARIABLE_STORE,
   type TestVariableStore,
@@ -48,6 +53,7 @@ import { DockerCoverageRunner } from '../infrastructure/sandbox/docker-coverage-
 import { JobWorker } from '../infrastructure/worker/job-worker.js';
 import { GitHubModule } from './github.module.js';
 import { APP_CONFIG } from './tokens.js';
+import { ID_GENERATOR, type IdGenerator } from '../application/shared/id-generator.js';
 
 const AI_GATEWAY = Symbol('AI_GATEWAY');
 
@@ -72,13 +78,14 @@ const AI_GATEWAY = Symbol('AI_GATEWAY');
     },
     {
       provide: RunSyncUseCase,
-      inject: [REPOSITORY_STORE, JOB_STORE, REPOSITORY_ARCHIVE_SOURCE, WORKSPACES],
+      inject: [REPOSITORY_STORE, JOB_STORE, REPOSITORY_ARCHIVE_SOURCE, WORKSPACES, ID_GENERATOR],
       useFactory: (
         repositories: RepositoryStore,
         jobs: JobStore,
         archives: RepositoryArchiveSource,
         workspaces: Workspaces,
-      ) => new RunSyncUseCase(repositories, jobs, archives, workspaces),
+        ids: IdGenerator,
+      ) => new RunSyncUseCase(repositories, jobs, archives, workspaces, ids),
     },
     {
       provide: COVERAGE_RUNNER,
@@ -170,6 +177,7 @@ const AI_GATEWAY = Symbol('AI_GATEWAY');
         RunScanUseCase,
         TEST_GENERATOR,
         PULL_REQUEST_PUBLISHER,
+        ID_GENERATOR,
       ],
       useFactory: (
         config: AppConfig,
@@ -184,24 +192,33 @@ const AI_GATEWAY = Symbol('AI_GATEWAY');
         runScan: RunScanUseCase,
         generator: TestGenerator,
         publisher: PullRequestPublisher,
-      ) =>
-        new RunImprovementUseCase(
+        ids: IdGenerator,
+      ) => {
+        const inline = new InlineJobs(jobs, ids);
+        return new RunImprovementUseCase(
           repositories,
           jobs,
           improvements,
-          reports,
           workspaces,
           variables,
-          runner,
-          { sync: runSync, scan: runScan },
-          generator,
           {
-            coverageThreshold: Percentage.of(config.coverage.threshold),
-            minGain: Percentage.of(config.coverage.minGain),
+            inline,
+            sync: runSync,
+            baseline: new BaselineMeasurement(inline, runScan, reports, runner),
+            generator,
+            candidates: new CandidateBuilder(workspaces, config.ai.output),
+            validator: new CandidateValidator(runner),
+            publishing: new PullRequestPublishing(publisher),
           },
-          config.ai.output,
-          publisher,
-        ),
+          {
+            acceptance: {
+              coverageThreshold: Percentage.of(config.coverage.threshold),
+              minGain: Percentage.of(config.coverage.minGain),
+            },
+            maxFiles: config.ai.output.maxFiles,
+          },
+        );
+      },
     },
     {
       provide: JobWorker,

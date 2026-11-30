@@ -8,6 +8,8 @@ export interface ImprovementStore {
 
   save(improvement: Improvement): Promise<void>;
 
+  saveWithRunningJob(improvement: Improvement, job: Job): Promise<boolean>;
+
   findById(id: string): Promise<Improvement | undefined>;
 
   findByRepository(

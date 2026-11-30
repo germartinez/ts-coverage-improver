@@ -37,6 +37,18 @@ const NODE_IO_MODULES = [
   'https',
   'os',
   'worker_threads',
+  'crypto',
+  'dns',
+  'dgram',
+  'tls',
+  'stream',
+  'stream/promises',
+  'zlib',
+  'path',
+  'readline',
+  'timers',
+  'timers/promises',
+  'process',
 ].flatMap((m) =>
   [m, `node:${m}`].map((name) => ({
     name,
@@ -44,8 +56,14 @@ const NODE_IO_MODULES = [
   })),
 );
 
-const restrict = (patterns, paths = []) => ({
+const IO_GLOBALS = ['crypto', 'process', 'fetch'].map((name) => ({
+  name,
+  message: 'Layer rule: randomness, environment and network belong in infrastructure/.',
+}));
+
+const restrict = (patterns, paths = [], globals = []) => ({
   'no-restricted-imports': ['error', { patterns, paths }],
+  ...(globals.length > 0 && { 'no-restricted-globals': ['error', ...globals] }),
 });
 
 export default tseslint.config(
@@ -75,6 +93,7 @@ export default tseslint.config(
         HTTP_API_TYPES,
       ],
       NODE_IO_MODULES,
+      IO_GLOBALS,
     ),
   },
   {
@@ -88,6 +107,7 @@ export default tseslint.config(
         HTTP_API_TYPES,
       ],
       NODE_IO_MODULES,
+      IO_GLOBALS,
     ),
   },
   {
@@ -106,6 +126,7 @@ export default tseslint.config(
     files: ['**/*.spec.ts', 'test/**/*.ts'],
     rules: {
       'no-restricted-imports': 'off',
+      'no-restricted-globals': 'off',
       '@typescript-eslint/unbound-method': 'off',
     },
   },

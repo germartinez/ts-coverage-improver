@@ -17,10 +17,13 @@ import {
 } from './improvement.errors.js';
 import type { ImprovementBaseline } from './improvement.js';
 
+export const NPM_LOCKFILES = ['npm-shrinkwrap.json', 'package-lock.json'] as const;
+export const PNPM_LOCKFILE = 'pnpm-lock.yaml';
+export const YARN_LOCKFILE = 'yarn.lock';
 export const LOCKFILES: ReadonlySet<string> = new Set([
-  'package-lock.json',
-  'pnpm-lock.yaml',
-  'yarn.lock',
+  ...NPM_LOCKFILES,
+  PNPM_LOCKFILE,
+  YARN_LOCKFILE,
 ]);
 
 export interface RegeneratedLockfile {

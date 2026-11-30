@@ -127,7 +127,10 @@ export class ClaudeCodeTestGenerator implements TestGenerator {
     } catch {
       const unavailable = await this.steps.unavailable();
       if (/could not be created/.test(unavailable.message)) {
-        throw new AiSandboxImageMissingError(this.options.aiImage);
+        throw new AiSandboxImageMissingError(
+          this.options.aiImage,
+          'run npm run sandbox:build-ai -w backend',
+        );
       }
       throw unavailable;
     }

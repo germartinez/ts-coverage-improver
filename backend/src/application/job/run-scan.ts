@@ -12,10 +12,10 @@ import type { CoverageReportStore } from '../coverage/coverage-report.store.js';
 import type { CoverageRunner, TestRun } from '../coverage/coverage-runner.js';
 import type { RepositoryStore } from '../repository/repository.store.js';
 import type { TestEnvironment, TestVariableStore } from '../repository/test-variable.store.js';
-import { baselineFingerprint } from './baseline-fingerprint.js';
+import { baselineFingerprint } from '../coverage/baseline-fingerprint.js';
 import type { JobRunner } from './job-runner.js';
 import type { JobStore } from './job.store.js';
-import { redactError } from './redact.js';
+import { redactError } from '../shared/redact.js';
 
 export interface ScanOptions {
   readonly reuseFailing?: boolean;
