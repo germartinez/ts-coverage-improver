@@ -7,7 +7,7 @@ import {
   CandidateRejectedError,
   NoTestsGeneratedError,
 } from '../../domain/improvement/improvement.errors.js';
-import { MANIFEST_FILE } from '../../domain/improvement/setup-change.js';
+import { MANIFEST_FILE } from '../../domain/improvement/setup-files.js';
 import type { Workspaces } from '../workspace/workspaces.js';
 import type { TestGenerationResult } from './test-generator.js';
 

@@ -50,6 +50,7 @@ import {
   egressProxyArgs,
   PROXY_ENV,
 } from './egress-proxy.js';
+import { PACKAGE_MANAGERS } from './package-managers/index.js';
 import { detectTestSetup, type TestSetup } from './test-setup.js';
 
 export { canonicalPath, safeExcerpt } from './docker-steps.js';
@@ -68,15 +69,6 @@ export const INSTALL_ENV = {
   COREPACK_ENABLE_UNSAFE_CUSTOM_URLS: '0',
   COREPACK_NPM_REGISTRY: NPM_REGISTRY,
   NODE_USE_ENV_PROXY: '1',
-  YARN_IGNORE_PATH: '1',
-  YARN_ENABLE_SCRIPTS: 'false',
-  YARN_NODE_LINKER: 'node-modules',
-  YARN_NPM_REGISTRY_SERVER: NPM_REGISTRY,
-  YARN_REGISTRY: NPM_REGISTRY,
-  YARN_ENABLE_GLOBAL_CACHE: 'false',
-  YARN_CACHE_FOLDER: '/tmp/.yarn-cache',
-  YARN_INSTALL_STATE_PATH: '/work/node_modules/.yarn-install-state.gz',
-  YARN_ENABLE_TELEMETRY: '0',
 };
 export const TEST_ENV = {
   COREPACK_HOME,
@@ -272,7 +264,8 @@ export class DockerCoverageRunner implements CoverageRunner {
     setup: TestSetup,
     signal: AbortSignal,
   ): Promise<InstallResult> {
-    const result = await this.runInstall(scanId, volume, installScript(setup), signal);
+    const env = { ...INSTALL_ENV, ...PACKAGE_MANAGERS[setup.packageManager].installEnv };
+    const result = await this.runInstall(scanId, volume, installScript(setup), env, signal);
     return {
       lockfile: updatesLockfile(setup) ? readLockfile(result.stdout, setup.lockfile) : null,
     };
@@ -282,6 +275,7 @@ export class DockerCoverageRunner implements CoverageRunner {
     scanId: string,
     volume: string,
     script: string,
+    env: Readonly<Record<string, string>>,
     signal: AbortSignal,
   ): Promise<ContainerResult> {
     const network = egressNetworkName(scanId);
@@ -291,10 +285,7 @@ export class DockerCoverageRunner implements CoverageRunner {
       result = await this.runContainer(
         scanId,
         'install',
-        this.stepArgs(scanId, 'install', volume, script, network, {
-          ...INSTALL_ENV,
-          ...PROXY_ENV,
-        }),
+        this.stepArgs(scanId, 'install', volume, script, network, { ...env, ...PROXY_ENV }),
         signal,
       );
     } finally {

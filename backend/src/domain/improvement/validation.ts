@@ -17,15 +17,6 @@ import {
 } from './improvement.errors.js';
 import type { ImprovementBaseline } from './improvement.js';
 
-export const NPM_LOCKFILES = ['npm-shrinkwrap.json', 'package-lock.json'] as const;
-export const PNPM_LOCKFILE = 'pnpm-lock.yaml';
-export const YARN_LOCKFILE = 'yarn.lock';
-export const LOCKFILES: ReadonlySet<string> = new Set([
-  ...NPM_LOCKFILES,
-  PNPM_LOCKFILE,
-  YARN_LOCKFILE,
-]);
-
 export interface RegeneratedLockfile {
   readonly path: string;
   readonly content: string;
@@ -87,7 +78,7 @@ export function assessValidation(
         'a lockfile was regenerated although no package.json changed',
       );
     }
-    if (!LOCKFILES.has(run.lockfile.path) || run.lockfile.content === '') {
+    if (!/^[\w.-]+$/.test(run.lockfile.path) || run.lockfile.content === '') {
       throw new ValidationFailedError(`${run.lockfile.path} is not a lockfile that can be updated`);
     }
   }

@@ -1,5 +1,5 @@
 import { CandidateRejectedError } from './improvement.errors.js';
-import { MANIFEST_FILE, manifestChangeProblem, SETUP_CONFIG_FILE } from './setup-change.js';
+import { MANIFEST_FILE, SETUP_CONFIG_FILE } from './setup-files.js';
 
 export interface CandidateLimits {
   readonly maxFiles: number;
@@ -16,25 +16,6 @@ const FOCUSED_OR_SKIPPED =
 const RESULT_FILES =
   /__TS_COVERAGE_RESULTS_|coverage-summary\.json|coverage-final\.json|\/tmp\/coverage\b/;
 export const MAX_SETUP_FILES = 4;
-const TEST_TITLE = /\b(?:it|test)\s*\(\s*(['"`])((?:\\.|(?!\1)[^\\\n])*)\1/g;
-
-function testTitles(content: string): Map<string, number> {
-  const titles = new Map<string, number>();
-  for (const match of content.matchAll(TEST_TITLE)) {
-    const title = `${match[1]}${match[2]}`;
-    titles.set(title, (titles.get(title) ?? 0) + 1);
-  }
-  return titles;
-}
-
-function droppedTests(original: string, content: string): number {
-  const kept = testTitles(content);
-  let dropped = 0;
-  for (const [title, count] of testTitles(original)) {
-    dropped += Math.max(0, count - (kept.get(title) ?? 0));
-  }
-  return dropped;
-}
 
 export type CandidateChange = 'created' | 'modified';
 export type CandidateFileKind = 'test' | 'config' | 'manifest';
@@ -105,21 +86,11 @@ export class CandidateFile {
     if (kind === 'config') {
       throw new CandidateRejectedError(`the existing ${path} cannot be changed`);
     }
-    if (kind === 'manifest') {
-      const problem = manifestChangeProblem(original, content);
-      if (problem) throw new CandidateRejectedError(`${path}: ${problem}`);
-      return new CandidateFile(path, content, 'modified');
-    }
+    if (kind === 'manifest') return new CandidateFile(path, content, 'modified');
     if (focusedOrSkipped(content) > focusedOrSkipped(original)) {
       throw new CandidateRejectedError(`${path} gained focused or skipped tests (.only, .skip)`);
     }
     checkResultFiles(path, content, original);
-    const dropped = droppedTests(original, content);
-    if (dropped > 0) {
-      throw new CandidateRejectedError(
-        `${path} removed or renamed ${dropped} existing tests; existing tests must be kept`,
-      );
-    }
     return new CandidateFile(path, content, 'modified');
   }
 

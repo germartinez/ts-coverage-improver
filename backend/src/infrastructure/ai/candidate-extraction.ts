@@ -4,7 +4,7 @@ import {
   MAX_SETUP_FILES,
   TEST_FILE,
 } from '../../domain/improvement/candidate.js';
-import { MANIFEST_FILE, SETUP_CONFIG_FILE } from '../../domain/improvement/setup-change.js';
+import { MANIFEST_FILE, SETUP_CONFIG_FILE } from '../../domain/improvement/setup-files.js';
 import { CandidateRejectedError } from '../../domain/improvement/improvement.errors.js';
 
 export const EXTRACT_BEGIN = '__TS_COVERAGE_CANDIDATE_BEGIN__';

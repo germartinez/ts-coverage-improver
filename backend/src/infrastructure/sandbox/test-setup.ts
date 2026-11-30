@@ -3,48 +3,29 @@ import * as path from 'node:path';
 import {
   NoTestRunnerError,
   UnsafeInstallConfigError,
-  UnsupportedPackageManagerError,
 } from '../../domain/coverage/coverage.errors.js';
-import { JEST_CONFIG_FILES } from '../../domain/improvement/setup-change.js';
+import { JEST_CONFIG_FILES } from '../../domain/improvement/setup-files.js';
 import {
-  LOCKFILES,
-  NPM_LOCKFILES,
-  PNPM_LOCKFILE,
-  YARN_LOCKFILE,
-} from '../../domain/improvement/validation.js';
+  detectPackageManager,
+  PACKAGE_MANAGER_COMMANDS,
+  PACKAGE_MANAGERS,
+  type PackageManagerId,
+  type PackageManagerProfile,
+  type RepoReader,
+} from './package-managers/index.js';
 
 const MAX_MANIFEST_BYTES = 1024 * 1024;
-const MAX_LOCKFILE_BYTES = 64 * 1024 * 1024;
-const ALL_LOCKFILES = [...LOCKFILES];
-const PACKAGE_MANAGER_FIELD =
-  /^(npm|pnpm|yarn)@(\d+)\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+sha(?:1|224|256|384|512)\.[0-9a-f]+)?$/;
-const UNSUPPORTED_PROTOCOLS: Record<PackageManager, RegExp> = {
-  npm: /^(?:workspace|catalog|link|portal|patch|jsr):/,
-  pnpm: /^(?:portal|patch|jsr):/,
-  'yarn-classic': /^(?:workspace|catalog|portal|patch|jsr):/,
-  yarn: /^(?:jsr):/,
-};
-const PACKAGE_MANAGER_NAMES: Record<PackageManager, string> = {
-  npm: 'npm',
-  pnpm: 'pnpm',
-  'yarn-classic': 'Yarn 1',
-  yarn: 'Yarn',
-};
 const EXEC_PROTOCOL = /^exec:/;
-const YARN_PLUGINS = /^plugins\s*:/m;
-const PNPM_CONFIG_DEPENDENCIES = /^configDependencies\s*:/m;
 const DEPENDENCY_FIELDS = ['dependencies', 'devDependencies', 'optionalDependencies'] as const;
-const GIT_SOURCE =
-  /\bgit\+[a-z]+:|\bgit:\/\/|\b(?:github|gitlab|bitbucket|gist):|\btype:\s*git\b|#commit=|codeload\.github\.com/;
-const HOSTED_SHORTHAND = /^[\w-][\w.-]*\/[\w.-]+(?:#.*)?$/;
-const HOSTED_URL =
-  /^[a-z+]+:\/\/(?:[^/]*@)?(?:www\.)?(?:github\.com|gitlab\.com|bitbucket\.org)[/:]/i;
 const MAX_TARGETS = 50;
 const SCRIPT_DEPTH = 3;
 const SAFE_PATH = /^[\w@.-]+(\/[\w@.-]+)*$/;
 const JEST_COMMAND = /(?:^|[\s;&|(])jest(?=$|[\s;&|)])/;
 const CONFIG_FLAG = /(?:^|[\s;&|(])jest\b[^&|;]*?\s(?:--config|-c)(?:=|\s+)([\w./-]+)/;
-const SCRIPT_REFERENCE = /(^|[\s;&|(])(?:npm|pnpm|yarn)\s+(?:run\s+)?([\w:.-]+)/g;
+const SCRIPT_REFERENCE = new RegExp(
+  `(^|[\\s;&|(])(?:${PACKAGE_MANAGER_COMMANDS.join('|')})\\s+(?:run\\s+)?([\\w:.-]+)`,
+  'g',
+);
 
 export interface SetupFile {
   readonly path: string;
@@ -56,7 +37,7 @@ export interface TargetPackage {
   readonly tested: boolean;
 }
 
-class RepoFiles {
+class RepoFiles implements RepoReader {
   private readonly overlay: ReadonlyMap<string, string>;
 
   constructor(
@@ -79,6 +60,10 @@ class RepoFiles {
   async exists(relative: string): Promise<boolean> {
     return this.overlay.has(relative) || isFile(path.join(this.root, relative));
   }
+
+  head(relative: string, bytes: number): Promise<string> {
+    return readHead(path.join(this.root, relative), bytes);
+  }
 }
 
 function inDirectory(directory: string, name: string): string {
@@ -90,7 +75,7 @@ export interface TestTarget {
   readonly configPath: string | null;
 }
 
-export type PackageManager = 'npm' | 'pnpm' | 'yarn-classic' | 'yarn';
+export type PackageManager = PackageManagerId;
 
 export interface TestSetup {
   readonly packageManager: PackageManager;
@@ -117,27 +102,17 @@ export async function detectTestSetup(
   const files = new RepoFiles(repoDir, overlay);
   const root = await readPackageJson(files, '.');
   if (!root) throw new NoTestRunnerError();
-  const packageManager = await detectPackageManager(files, root);
-  const workspaces = await findWorkspaces(files, root, packageManager);
-  if (
-    packageManager === 'npm' &&
-    workspaces.length === 0 &&
-    (await files.exists('pnpm-workspace.yaml'))
-  ) {
-    throw new UnsupportedPackageManagerError(
-      'its packages are listed only in pnpm-workspace.yaml, which npm does not read',
-    );
-  }
+  const manager = await detectPackageManager(files, root.packageManager);
+  const workspaces = await findWorkspaces(files, root, manager);
+  await manager.checkConfig(files, workspaces);
   const manifests: [string, PackageJson][] = [['.', root]];
   for (const directory of workspaces) {
     const manifest = await readPackageJson(files, directory);
     if (manifest) manifests.push([directory, manifest]);
   }
   const dependencies = manifests.map(([, manifest]) => manifest);
-  refuseUnsupportedProtocols(dependencies, packageManager);
-  await refuseGitDependencies(repoDir, dependencies);
-  await refuseInstallCode(files, packageManager);
-  const lockfile = await lockfileOf(repoDir, packageManager);
+  refuseExecVersions(dependencies);
+  const lockfile = await lockfileOf(repoDir, manager);
 
   const targets: TestTarget[] = [];
   for (const [directory, manifest] of manifests) {
@@ -152,52 +127,20 @@ export async function detectTestSetup(
   }
 
   return {
-    packageManager,
+    packageManager: manager.id,
     lockfile,
     manifestChanged: files.manifestChanged,
-    buildCommand: buildCommand(packageManager, manifests.slice(1)),
+    buildCommand: buildCommand(manager, manifests.slice(1)),
     targets,
   };
 }
 
-async function detectPackageManager(files: RepoFiles, root: PackageJson): Promise<PackageManager> {
-  if (root.packageManager !== undefined) {
-    const match =
-      typeof root.packageManager === 'string'
-        ? PACKAGE_MANAGER_FIELD.exec(root.packageManager)
-        : null;
-    if (!match) {
-      throw new UnsafeInstallConfigError(
-        'the packageManager field must name npm, pnpm or Yarn with an exact version',
-      );
-    }
-    const [, name, major] = match;
-    if (name === 'yarn') return major === '1' ? 'yarn-classic' : 'yarn';
-    return name === 'pnpm' ? 'pnpm' : 'npm';
-  }
-  if (await files.exists(PNPM_LOCKFILE)) return 'pnpm';
-  if (await files.exists('pnpm-workspace.yaml')) return 'pnpm';
-  if (await files.exists(YARN_LOCKFILE)) {
-    if ((await files.exists('.yarnrc.yml')) || !(await isYarnClassicLockfile(files))) {
-      throw new UnsupportedPackageManagerError(
-        'it uses Yarn 2 or later without a packageManager field naming the Yarn version',
-      );
-    }
-    return 'yarn-classic';
-  }
-  return 'npm';
-}
-
-async function isYarnClassicLockfile(files: RepoFiles): Promise<boolean> {
-  return !(await readHead(path.join(files.root, YARN_LOCKFILE), 1024)).includes('__metadata:');
-}
-
 function buildCommand(
-  packageManager: PackageManager,
+  manager: PackageManagerProfile,
   packages: readonly [string, PackageJson][],
 ): string | null {
   if (packages.length === 0) return null;
-  if (packageManager === 'npm') return 'npm run build --workspaces --if-present';
+  if (manager.workspaceBuild) return manager.workspaceBuild;
   const builds = buildOrder(packages).map(
     (directory) => `(cd '${directory}' && npm run build --if-present)`,
   );
@@ -251,10 +194,10 @@ export function configFromTestScript(script: string): string | null {
 export async function targetPackage(repoDir: string, targetPath: string): Promise<TargetPackage> {
   const files = new RepoFiles(repoDir, []);
   const root = await readPackageJson(files, '.');
-  const packageManager = root
-    ? await detectPackageManager(files, root).catch(() => 'npm' as const)
-    : 'npm';
-  const directories = root ? ['.', ...(await findWorkspaces(files, root, packageManager))] : ['.'];
+  const manager = root
+    ? await detectPackageManager(files, root.packageManager).catch(() => PACKAGE_MANAGERS.npm)
+    : PACKAGE_MANAGERS.npm;
+  const directories = root ? ['.', ...(await findWorkspaces(files, root, manager))] : ['.'];
   const directory =
     directories
       .filter((candidate) => candidate === '.' || targetPath.startsWith(`${candidate}/`))
@@ -282,84 +225,25 @@ async function jestTarget(
   return null;
 }
 
-function refuseUnsupportedProtocols(
-  manifests: readonly PackageJson[],
-  packageManager: PackageManager,
-): void {
-  const unsupported = UNSUPPORTED_PROTOCOLS[packageManager];
+function refuseExecVersions(manifests: readonly PackageJson[]): void {
   for (const manifest of manifests) {
-    for (const spec of Object.values(allDependenciesOf(manifest))) {
-      if (typeof spec !== 'string') continue;
-      if (EXEC_PROTOCOL.test(spec)) {
-        throw new UnsafeInstallConfigError(
-          'a package.json uses "exec:" versions, which run repository code during the install',
-        );
-      }
-      if (unsupported.test(spec)) {
-        throw new UnsupportedPackageManagerError(
-          `a package.json uses "${spec.split(':')[0]}:" versions, which ${PACKAGE_MANAGER_NAMES[packageManager]} does not understand`,
-        );
-      }
+    if (
+      Object.values(allDependenciesOf(manifest)).some(
+        (spec) => typeof spec === 'string' && EXEC_PROTOCOL.test(spec),
+      )
+    ) {
+      throw new UnsafeInstallConfigError(
+        'a package.json uses "exec:" versions, which run repository code during the install',
+      );
     }
   }
 }
 
-async function refuseInstallCode(files: RepoFiles, packageManager: PackageManager): Promise<void> {
-  if (packageManager === 'yarn' && YARN_PLUGINS.test((await files.read('.yarnrc.yml')) ?? '')) {
-    throw new UnsafeInstallConfigError('its .yarnrc.yml loads Yarn plugins, which are code');
-  }
-  if (
-    packageManager === 'pnpm' &&
-    PNPM_CONFIG_DEPENDENCIES.test((await files.read('pnpm-workspace.yaml')) ?? '')
-  ) {
-    throw new UnsafeInstallConfigError(
-      'its pnpm-workspace.yaml installs configDependencies, which can load code',
-    );
-  }
-}
-
-async function lockfileOf(repoDir: string, packageManager: PackageManager): Promise<string | null> {
-  const names =
-    packageManager === 'npm'
-      ? NPM_LOCKFILES
-      : packageManager === 'pnpm'
-        ? [PNPM_LOCKFILE]
-        : [YARN_LOCKFILE];
-  for (const name of names) {
+async function lockfileOf(repoDir: string, manager: PackageManagerProfile): Promise<string | null> {
+  for (const name of manager.lockfiles) {
     if (await isFile(path.join(repoDir, name))) return name;
   }
   return null;
-}
-
-async function refuseGitDependencies(
-  repoDir: string,
-  manifests: readonly PackageJson[],
-): Promise<void> {
-  for (const name of ALL_LOCKFILES) {
-    const file = path.join(repoDir, name);
-    let stat;
-    try {
-      stat = await fs.lstat(file);
-    } catch {
-      continue;
-    }
-    if (!stat.isFile() || stat.size > MAX_LOCKFILE_BYTES) {
-      throw new UnsafeInstallConfigError(`${name} is not a regular file of at most 64 MB`);
-    }
-    if (GIT_SOURCE.test(await fs.readFile(file, 'utf8'))) {
-      throw new UnsafeInstallConfigError(`${name} installs a dependency from a git repository`);
-    }
-  }
-  for (const manifest of manifests) {
-    if (Object.values(allDependenciesOf(manifest)).some(isGitSpec)) {
-      throw new UnsafeInstallConfigError('a package.json depends on a git repository');
-    }
-  }
-}
-
-function isGitSpec(spec: unknown): boolean {
-  if (typeof spec !== 'string' || spec.startsWith('.')) return false;
-  return GIT_SOURCE.test(spec) || HOSTED_SHORTHAND.test(spec) || HOSTED_URL.test(spec);
 }
 
 function rootByDependency(root: PackageJson): TestTarget | null {
@@ -382,40 +266,14 @@ function allDependenciesOf(manifest: PackageJson): Record<string, unknown> {
 async function findWorkspaces(
   files: RepoFiles,
   root: PackageJson,
-  packageManager: PackageManager,
+  manager: PackageManagerProfile,
 ): Promise<string[]> {
-  const patterns =
-    packageManager === 'pnpm'
-      ? pnpmWorkspacePatterns((await files.read('pnpm-workspace.yaml')) ?? '')
-      : workspacePatterns(root.workspaces);
+  const patterns = await manager.workspacePatterns(files, root);
   const directories = new Set<string>();
   for (const pattern of patterns) {
     for (const directory of await expandPattern(files.root, pattern)) directories.add(directory);
   }
   return [...directories].sort();
-}
-
-function workspacePatterns(workspaces: unknown): string[] {
-  const list =
-    typeof workspaces === 'object' && workspaces !== null && 'packages' in workspaces
-      ? workspaces.packages
-      : workspaces;
-  return Array.isArray(list) ? list.filter((item): item is string => typeof item === 'string') : [];
-}
-
-export function pnpmWorkspacePatterns(yaml: string): string[] {
-  const patterns: string[] = [];
-  let inPackages = false;
-  for (const line of yaml.split(/\r?\n/)) {
-    if (/^\S/.test(line)) {
-      inPackages = /^packages\s*:\s*(?:#.*)?$/.test(line);
-      continue;
-    }
-    if (!inPackages) continue;
-    const item = /^\s+-\s*(['"]?)([^'"#]+?)\1\s*(?:#.*)?$/.exec(line);
-    if (item?.[2]) patterns.push(item[2]);
-  }
-  return patterns;
 }
 
 async function expandPattern(repoDir: string, pattern: string): Promise<string[]> {
