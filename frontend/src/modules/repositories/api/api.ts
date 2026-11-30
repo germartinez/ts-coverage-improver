@@ -1,5 +1,7 @@
 import { request, send } from '@/shared/api/http';
 import type {
+  ImprovementListResponse as ImprovementList,
+  ImprovementResponse as Improvement,
   JobResponse as Job,
   RepositoryFilesResponse as RepositoryFiles,
   RepositoryPageResponse as RepositoryPage,
@@ -12,7 +14,10 @@ import type {
 const BASE = '/api/v1/repositories';
 
 export type {
+  CoverageCountResponse as CoverageCount,
+  ImprovementResponse as Improvement,
   JobResponse as Job,
+  JobStage,
   RepositoryFileResponse as RepositoryFile,
   RepositoryFilesResponse as RepositoryFiles,
   RepositoryPageResponse as RepositoryPage,
@@ -77,6 +82,16 @@ export const repositoriesApi = {
 
   latestScan(id: string, signal?: AbortSignal): Promise<Job> {
     return request(`${one(id)}/scans/latest`, { signal });
+  },
+
+  improvements(id: string, path: string, signal?: AbortSignal): Promise<ImprovementList> {
+    return request(`${one(id)}/improvements?${new URLSearchParams({ path }).toString()}`, {
+      signal,
+    });
+  },
+
+  requestImprovement(id: string, path: string): Promise<Improvement> {
+    return send(`${one(id)}/improvements`, 'POST', { path });
   },
 
   testVariables(id: string, signal?: AbortSignal): Promise<TestVariableList> {

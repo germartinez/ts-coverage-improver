@@ -20,6 +20,8 @@ export const repositoryKeys = {
   lastSynced: (id: string) => [...repositoryKeys.detail(id), 'sync', 'completed'] as const,
   latestScan: (id: string) => [...repositoryKeys.detail(id), 'scan', 'latest'] as const,
   testVariables: (id: string) => [...repositoryKeys.detail(id), 'test-variables'] as const,
+  latestImprovement: (id: string, path: string) =>
+    [...repositoryKeys.detail(id), 'improvements', path, 'latest'] as const,
 };
 
 async function orNullIfMissing<T>(request: Promise<T>): Promise<T | null> {
@@ -95,5 +97,14 @@ export const repositoryQueries = {
     queryOptions({
       queryKey: repositoryKeys.testVariables(id),
       queryFn: ({ signal }) => repositoriesApi.testVariables(id, signal),
+    }),
+
+  latestImprovement: (id: string, path: string) =>
+    queryOptions({
+      queryKey: repositoryKeys.latestImprovement(id, path),
+      queryFn: async ({ signal }) =>
+        (await repositoriesApi.improvements(id, path, signal)).items[0] ?? null,
+      staleTime: 0,
+      refetchInterval: (query) => (isActive(query.state.data?.job) ? POLL_MS : false),
     }),
 };
