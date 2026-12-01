@@ -93,6 +93,29 @@ describe('parseTestRun', () => {
     expect(run.files.map((file) => file.path)).toEqual(['src/a.ts']);
   });
 
+  it('counts failed test files, not the describe blocks Vitest also counts as suites', () => {
+    const run = parseTestRun(
+      JSON.stringify({
+        runs: [
+          {
+            directory: '.',
+            results: {
+              numTotalTests: 2,
+              numFailedTests: 1,
+              numFailedTestSuites: 2,
+              testResults: [
+                { name: '/work/src/a.test.ts', status: 'failed', assertionResults: [] },
+                { name: '/work/src/b.test.ts', status: 'passed', assertionResults: [] },
+              ],
+            },
+          },
+        ],
+      }),
+    );
+
+    expect(run.failedSuites).toBe(1);
+  });
+
   it('adds up the runs of every workspace package', () => {
     const run = parseTestRun(
       JSON.stringify({

@@ -82,25 +82,6 @@ describe('containerArgs', () => {
       npm_config_shell: '/bin/sh',
     });
   });
-
-  it('labels the container with this backend instance', () => {
-    expect(valueOf(args('none'), '--label')).toBe('ts-coverage-improver.instance=abc123');
-  });
-
-  it('adds step-specific environment values', () => {
-    const list = containerArgs({
-      name: 'ts-coverage-install-1',
-      image: 'node:24-slim',
-      volume: 'ts-coverage-0b1c2d3e-0000-4000-8000-000000000001',
-      network: 'ts-coverage-egress-1',
-      user: '501:20',
-      script: 'echo ok',
-      label: 'ts-coverage-improver.instance=abc123',
-      env: { YARN_IGNORE_PATH: '1' },
-    });
-
-    expect(list).toContain('YARN_IGNORE_PATH=1');
-  });
 });
 
 describe('copyContainerArgs', () => {

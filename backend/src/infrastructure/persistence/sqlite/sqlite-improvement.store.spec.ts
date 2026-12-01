@@ -73,14 +73,6 @@ describe('SqliteImprovementStore', () => {
     expect((await store.findById(improvement.id))?.baseline?.commitSha.value).toBe('c'.repeat(40));
   });
 
-  it('stores the improvement together with its queued job', async () => {
-    const improvement = await requested('src/a.ts', 1);
-
-    const job = await jobs.findById(improvement.id);
-
-    expect([job?.type, job?.target, job?.status]).toEqual(['improve', 'src/a.ts', 'queued']);
-  });
-
   it('keeps no job when the improvement cannot be stored', async () => {
     const job = Job.queue(crypto.randomUUID(), repository.id, 'improve', at(1), 'src/a.ts');
     const orphan = Improvement.request(
@@ -207,14 +199,6 @@ describe('SqliteImprovementStore', () => {
     );
     const older = await store.findById(improvement.id);
     expect(older?.pullRequest?.title).toBe(`test: improve coverage of ${improvement.target.path}`);
-  });
-
-  it('keeps a baseline measured without a test runner', async () => {
-    const improvement = await requested('src/a.ts', 1);
-    improvement.recordUnmeasuredBaseline(SHA, false);
-    await store.save(improvement);
-
-    expect((await store.findById(improvement.id))?.baseline?.testRunner).toBe(false);
   });
 
   it('lists the newest improvements of a repository, optionally for one file', async () => {

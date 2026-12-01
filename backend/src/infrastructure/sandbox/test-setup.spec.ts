@@ -37,7 +37,7 @@ describe('detectTestSetup', () => {
     });
     await write('package-lock.json', '{}');
 
-    expect(await detectTestSetup(dir)).toEqual({
+    expect(await detectTestSetup(dir)).toMatchObject({
       packageManager: 'npm',
       lockfile: 'package-lock.json',
       manifestChanged: false,
@@ -130,7 +130,7 @@ describe('detectTestSetup', () => {
     });
     await write('packages/kit/package.json', { name: '@x/kit', scripts: { test: 'mocha' } });
 
-    expect(await detectTestSetup(dir)).toEqual({
+    expect(await detectTestSetup(dir)).toMatchObject({
       packageManager: 'pnpm',
       lockfile: 'pnpm-lock.yaml',
       manifestChanged: false,
@@ -146,7 +146,7 @@ describe('detectTestSetup', () => {
       scripts: { test: 'yarn lint && jest --config test/jest.config.js', lint: 'eslint .' },
     });
 
-    expect((await detectTestSetup(dir)).targets).toEqual([
+    expect((await detectTestSetup(dir)).targets).toMatchObject([
       { directory: '.', configPath: 'test/jest.config.js' },
     ]);
   });
@@ -154,10 +154,12 @@ describe('detectTestSetup', () => {
   it('falls back to the root dependency when no test script runs Jest', async () => {
     await write('package.json', { devDependencies: { jest: '^30.0.0' } });
 
-    expect((await detectTestSetup(dir)).targets).toEqual([{ directory: '.', configPath: null }]);
+    expect((await detectTestSetup(dir)).targets).toMatchObject([
+      { directory: '.', configPath: null },
+    ]);
   });
 
-  it('runs each npm workspace package whose test script uses Jest, and builds the workspaces', async () => {
+  it('runs each npm workspace package whose test script uses Jest or Vitest, and builds them', async () => {
     await write('package.json', { workspaces: { packages: ['apps/*', 'libs/core'] } });
     await write('apps/site/package.json', { scripts: { test: 'vitest' } });
     await write('apps/api/package.json', {
@@ -168,9 +170,10 @@ describe('detectTestSetup', () => {
     const setup = await detectTestSetup(dir);
 
     expect(setup.buildCommand).toBe('npm run build --workspaces --if-present');
-    expect(setup.targets).toEqual([
-      { directory: 'apps/api', configPath: 'jest.unit.js' },
-      { directory: 'libs/core', configPath: null },
+    expect(setup.targets).toMatchObject([
+      { directory: 'apps/api', runner: 'jest', configPath: 'jest.unit.js' },
+      { directory: 'apps/site', runner: 'vitest', configPath: null },
+      { directory: 'libs/core', runner: 'jest', configPath: null },
     ]);
   });
 
@@ -184,7 +187,7 @@ describe('detectTestSetup', () => {
     await write('packages/web/package.json', { scripts: { test: 'mocha' } });
     await write('packages/web/vitest.config.ts', 'export default {};');
 
-    expect((await detectTestSetup(dir)).targets).toEqual([
+    expect((await detectTestSetup(dir)).targets).toMatchObject([
       { directory: 'packages/hardhat', configPath: 'jest.config.cjs' },
     ]);
   });
@@ -249,10 +252,70 @@ describe('detectTestSetup', () => {
     await expect(detectTestSetup(dir)).resolves.toMatchObject({ lockfile: 'package-lock.json' });
   });
 
-  it('refuses a repository without Jest or package.json', async () => {
+  it('refuses a repository without Jest, Vitest or package.json', async () => {
     await expect(detectTestSetup(dir)).rejects.toThrow(NoTestRunnerError);
-    await write('package.json', { devDependencies: { vitest: '^4.0.0' } });
+    await write('package.json', { devDependencies: { mocha: '^11.0.0' } });
     await expect(detectTestSetup(dir)).rejects.toThrow(NoTestRunnerError);
+  });
+
+  it('runs Vitest with the config and coverage provider the package uses', async () => {
+    await write('package.json', {
+      devDependencies: { vitest: '^3.2.4', '@vitest/coverage-istanbul': '^3.2.4' },
+      scripts: { test: 'vitest run --coverage -c vitest.unit.ts' },
+    });
+
+    expect((await detectTestSetup(dir)).targets).toEqual([
+      {
+        directory: '.',
+        runner: 'vitest',
+        configPath: 'vitest.unit.ts',
+        coverageProvider: 'istanbul',
+        missingDependency: null,
+      },
+    ]);
+  });
+
+  it('finds a Vitest package by its config file and asks for the missing coverage provider', async () => {
+    await write('package.json', {
+      workspaces: ['packages/*'],
+      devDependencies: { vitest: '^4.0.0' },
+    });
+    await write('packages/sdk/package.json', { scripts: { test: 'echo none' } });
+    await write('packages/sdk/vitest.config.ts', 'export default {};');
+
+    expect((await detectTestSetup(dir)).targets).toEqual([
+      {
+        directory: 'packages/sdk',
+        runner: 'vitest',
+        configPath: 'vitest.config.ts',
+        coverageProvider: null,
+        missingDependency: { name: '@vitest/coverage-v8', version: '^4.0.0' },
+      },
+    ]);
+    expect(await targetPackage(dir, 'packages/sdk/src/a.ts')).toEqual({
+      directory: 'packages/sdk',
+      tested: true,
+      runner: 'vitest',
+      missingDependency: { name: '@vitest/coverage-v8', version: '^4.0.0' },
+    });
+  });
+
+  it('prefers Vitest when a package could run with either runner', async () => {
+    await write('package.json', {
+      devDependencies: { jest: '^30.0.0', vitest: '^4.0.0', '@vitest/coverage-v8': '^4.0.0' },
+    });
+    await write('jest.config.ts', 'export default {};');
+    await write('vitest.config.ts', 'export default {};');
+
+    expect((await detectTestSetup(dir)).targets).toEqual([
+      {
+        directory: '.',
+        runner: 'vitest',
+        configPath: 'vitest.config.ts',
+        coverageProvider: 'v8',
+        missingDependency: null,
+      },
+    ]);
   });
 
   it('reads the package.json and config files a candidate adds over the synced files', async () => {
@@ -280,15 +343,19 @@ describe('detectTestSetup', () => {
     await write('packages/hardhat/package.json', { scripts: { test: 'hardhat test' } });
     await write('packages/web/package.json', { scripts: { test: 'jest' } });
 
-    expect(await targetPackage(dir, 'packages/hardhat/deploy/deploy.ts')).toEqual({
+    expect(await targetPackage(dir, 'packages/hardhat/deploy/deploy.ts')).toMatchObject({
       directory: 'packages/hardhat',
       tested: false,
     });
-    expect(await targetPackage(dir, 'packages/web/src/a.ts')).toEqual({
+    expect(await targetPackage(dir, 'packages/web/src/a.ts')).toMatchObject({
       directory: 'packages/web',
       tested: true,
+      runner: 'jest',
     });
-    expect(await targetPackage(dir, 'scripts/x.ts')).toEqual({ directory: '.', tested: false });
+    expect(await targetPackage(dir, 'scripts/x.ts')).toMatchObject({
+      directory: '.',
+      tested: false,
+    });
   });
 
   it('refuses a package.json that is a symbolic link', async () => {

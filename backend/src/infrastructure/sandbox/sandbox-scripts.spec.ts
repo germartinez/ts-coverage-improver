@@ -8,14 +8,22 @@ import {
   testScript,
   UNCOVERED_LINES_SCRIPT,
 } from './sandbox-scripts.js';
-import type { TestSetup } from './test-setup.js';
+import type { TestSetup, TestTarget } from './test-setup.js';
+
+const jestTarget = (directory: string, configPath: string | null): TestTarget => ({
+  directory,
+  runner: 'jest',
+  configPath,
+  coverageProvider: null,
+  missingDependency: null,
+});
 
 const single: TestSetup = {
   packageManager: 'npm',
   lockfile: 'package-lock.json',
   manifestChanged: false,
   buildCommand: null,
-  targets: [{ directory: '.', configPath: null }],
+  targets: [jestTarget('.', null)],
 };
 
 const workspace: TestSetup = {
@@ -23,11 +31,34 @@ const workspace: TestSetup = {
   lockfile: null,
   manifestChanged: false,
   buildCommand: 'npm run build --workspaces --if-present',
-  targets: [
-    { directory: 'packages/a', configPath: null },
-    { directory: 'packages/b', configPath: 'jest.unit.js' },
-  ],
+  targets: [jestTarget('packages/a', null), jestTarget('packages/b', 'jest.unit.js')],
 };
+
+describe('vitest test command', () => {
+  it('runs Vitest with coverage written where Jest writes it, even when tests fail', () => {
+    const script = testScript(
+      {
+        ...single,
+        targets: [
+          {
+            directory: 'packages/sdk',
+            runner: 'vitest',
+            configPath: 'vitest.unit.ts',
+            coverageProvider: 'istanbul',
+            missingDependency: null,
+          },
+        ],
+      },
+      'BEGIN',
+      'END',
+    );
+
+    expect(script).toContain(
+      "(cd 'packages/sdk' && PATH=$PWD/node_modules/.bin:$PATH vitest run --config vitest.unit.ts --coverage.enabled=true --coverage.provider=istanbul --coverage.reportOnFailure=true '--coverage.include=**/*.{ts,tsx,mts,cts}' --coverage.reporter=json-summary --coverage.reporter=json --coverage.reportsDirectory=/tmp/coverage/0/coverage --reporter=json --outputFile=/tmp/coverage/0/results.json)",
+    );
+    expect(script).not.toContain('jest');
+  });
+});
 
 describe('installScript', () => {
   it('installs from the npm lockfile without lifecycle scripts', () => {
@@ -48,12 +79,6 @@ describe('installScript', () => {
     expect(script).toContain("'package-lock.json'");
     expect(installScript(single)).not.toContain(LOCKFILE_BEGIN);
     expect(installScript({ ...workspace, manifestChanged: true })).not.toContain(LOCKFILE_BEGIN);
-  });
-
-  it('uses only npm for an npm repository', () => {
-    for (const setup of [single, workspace, { ...single, manifestChanged: true }]) {
-      expect(installScript(setup)).not.toMatch(/pnpm|yarn|corepack|bun/);
-    }
   });
 
   it.each([

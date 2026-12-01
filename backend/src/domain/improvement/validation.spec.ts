@@ -125,6 +125,12 @@ describe('Improvement.accept', () => {
       'src/a.test.ts failed to load',
     ],
     [
+      'no test ran because the runner never loaded the new file',
+      run([file('src/a.ts', 4, 10)], passing(0), []),
+      NewTestsNotRunError,
+      'the test runner ran no test in src/a.test.ts',
+    ],
+    [
       'the runner never ran the new file',
       run([file('src/a.ts', 7, 10), file('src/b.ts', 6, 10)], passing(8), []),
       NewTestsNotRunError,

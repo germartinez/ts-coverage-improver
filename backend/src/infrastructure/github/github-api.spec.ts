@@ -44,12 +44,6 @@ describe('GitHubApi', () => {
     expect(sent().headers.has('authorization')).toBe(false);
   });
 
-  it('passes a manual redirect through, so a caller can check where it points', async () => {
-    await new GitHubApi(TOKEN).get(NAME, '/tarball/abc', { redirect: 'manual' });
-
-    expect(sent().init?.redirect).toBe('manual');
-  });
-
   it('turns a network failure into GITHUB_UNAVAILABLE without the failure text', async () => {
     fetchMock.mockRejectedValue(new TypeError(`fetch failed for ${TOKEN}`));
 

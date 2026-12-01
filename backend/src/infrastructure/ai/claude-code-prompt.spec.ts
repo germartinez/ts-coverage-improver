@@ -18,7 +18,7 @@ const request = (
   previous: null,
 });
 
-const JEST = { directory: '.', tested: true } as const;
+const JEST = { directory: '.', tested: true, runner: 'jest', missingDependency: null } as const;
 
 describe('uncoveredLinesSentence', () => {
   it('lists single lines and ranges', () => {
@@ -61,6 +61,9 @@ describe('generationPrompt', () => {
   it('lets the AI extend existing test files, up to the file limit', () => {
     const prompt = generationPrompt(request(null), JEST);
     expect(prompt).toContain('Either extend an existing test file');
+    expect(prompt).toContain('A test file outside those patterns never runs and is rejected.');
+    expect(prompt).toContain('Also read its Jest config');
+    expect(prompt).toContain('Its path must match the files the test runner config runs.');
     expect(prompt).toContain('Change at most 5 test files in total.');
     expect(prompt).toContain('keep every existing test and assertion');
     expect(prompt).not.toContain('This is your second and last attempt');
@@ -105,6 +108,8 @@ describe('generationPrompt', () => {
     const prompt = generationPrompt(request(null), {
       directory: 'packages/hardhat',
       tested: false,
+      runner: null,
+      missingDependency: null,
     });
 
     expect(prompt).toContain('No Jest setup runs tests for packages/hardhat');
@@ -116,11 +121,24 @@ describe('generationPrompt', () => {
     expect(prompt).not.toContain('Only test files may change.');
   });
 
+  it('asks for Vitest tests, and for the coverage provider only when it is missing', () => {
+    const vitest = { directory: 'packages/sdk', tested: true, runner: 'vitest' } as const;
+    const ready = generationPrompt(request(null), { ...vitest, missingDependency: null });
+    const missing = generationPrompt(request(null), {
+      ...vitest,
+      missingDependency: { name: '@vitest/coverage-v8', version: '^3.2.4' },
+    });
+
+    expect(ready).toContain('write Vitest tests');
+    expect(ready).toContain('to learn which files it\n   runs (test.include).');
+    expect(ready).not.toContain('Jest');
+    expect(ready).toContain('Only test files may change.');
+    expect(missing).toContain('in packages/sdk/package.json, add "@vitest/coverage-v8": "^3.2.4"');
+    expect(missing).toContain('Besides test files, change only the setup files described above.');
+  });
+
   it('does not ask for a setup when the target is already measured', () => {
-    const prompt = generationPrompt(
-      { ...request(null), baselineCoverage: null },
-      { directory: '.', tested: true },
-    );
+    const prompt = generationPrompt({ ...request(null), baselineCoverage: null }, JEST);
     expect(prompt).not.toContain('set up Jest');
     expect(prompt).toContain('The repository runs its tests with Jest');
   });

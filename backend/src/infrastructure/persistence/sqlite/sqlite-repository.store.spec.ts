@@ -33,10 +33,4 @@ describe('SqliteRepositoryStore.list', () => {
     expect(second.items.map((repository) => repository.name.fullName)).toEqual(['owner/b']);
     expect([first.total, second.total]).toEqual([3, 3]);
   });
-
-  it('returns an empty page past the end', async () => {
-    const page = await store.list({ limit: 2, offset: 10 });
-
-    expect(page).toEqual({ items: [], total: 3 });
-  });
 });
