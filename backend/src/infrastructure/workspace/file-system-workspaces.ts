@@ -1,8 +1,7 @@
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
-import { Readable, Transform } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
-import { extract, type ReadEntry } from 'tar';
+import { Readable } from 'node:stream';
+import { extract } from 'tar';
 import type { WorkspaceContents, Workspaces } from '../../application/workspace/workspaces.js';
 import { ArchiveRejectedError, ArchiveUnreadableError } from '../../domain/job/job.errors.js';
 
@@ -44,19 +43,22 @@ export class FileSystemWorkspaces implements Workspaces {
       stop.abort();
     };
 
-    let archiveBytes = 0;
-    const archiveLimit = new Transform({
-      transform(chunk: Buffer, _encoding, done) {
+    const source = Readable.fromWeb(archive, { signal: AbortSignal.any([signal, stop.signal]) });
+    async function* limited(): AsyncGenerator<Uint8Array> {
+      let archiveBytes = 0;
+      for await (const chunk of source as AsyncIterable<Uint8Array>) {
         archiveBytes += chunk.length;
         if (archiveBytes > limits.archiveBytes)
           reject(`it is larger than ${limits.archiveBytes} bytes`);
-        done(null, chunk);
-      },
-    });
+        stop.signal.throwIfAborted();
+        yield chunk;
+      }
+    }
 
     let fileCount = 0;
     let byteCount = 0;
     const unpack = extract({
+      input: limited(),
       cwd: target,
       strip: 1,
       preserveOwner: false,
@@ -64,8 +66,7 @@ export class FileSystemWorkspaces implements Workspaces {
       onwarn: (code, message) => {
         if (code !== 'TAR_ENTRY_INFO') reject(`it has an invalid entry (${message})`);
       },
-      filter: (_path, entry) => {
-        const { type, size } = entry as ReadEntry;
+      filter: (_path, { type, size }) => {
         if (type === 'Directory') return true;
         if (!EXTRACTED_TYPES.has(type)) return false;
         fileCount += 1;
@@ -78,9 +79,7 @@ export class FileSystemWorkspaces implements Workspaces {
     });
 
     try {
-      await pipeline(Readable.fromWeb(archive), archiveLimit, unpack, {
-        signal: AbortSignal.any([signal, stop.signal]),
-      });
+      await unpack;
     } catch (error) {
       if (signal.aborted) throw error;
       if (rejection === undefined && isTarError(error))

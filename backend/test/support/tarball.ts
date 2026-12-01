@@ -24,7 +24,7 @@ export function tarball(entries: readonly TarEntry[]): Buffer {
     });
     if (header.encode()) throw new Error(`test path too long for a plain header: ${entry.path}`);
     if (!header.block) throw new Error('header was not encoded');
-    blocks.push(header.block);
+    blocks.push(Buffer.from(header.block));
     if (body.length > 0) blocks.push(body, Buffer.alloc((512 - (body.length % 512)) % 512));
   }
   blocks.push(Buffer.alloc(1024));
