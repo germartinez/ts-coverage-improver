@@ -1,5 +1,4 @@
 import { NotSyncedError } from '../../domain/coverage/coverage.errors.js';
-import type { TestRun } from '../coverage/coverage-runner.js';
 import {
   ImprovementNotFoundError,
   RepairableRejectionError,
@@ -9,12 +8,13 @@ import type { Improvement } from '../../domain/improvement/improvement.js';
 import type { AcceptancePolicy } from '../../domain/improvement/validation.js';
 import { type Job, type JobStage, toJobFailure } from '../../domain/job/job.js';
 import { RepositoryNotFoundError } from '../../domain/repository/repository.errors.js';
+import type { TestRun } from '../coverage/coverage-runner.js';
 import type { JobRunner } from '../job/job-runner.js';
 import type { JobStore } from '../job/job.store.js';
-import { redactError } from '../shared/redact.js';
-import type { Workspaces } from '../workspace/workspaces.js';
 import type { RepositoryStore } from '../repository/repository.store.js';
 import type { TestVariableStore } from '../repository/test-variable.store.js';
+import { redactError } from '../shared/redact.js';
+import type { Workspaces } from '../workspace/workspaces.js';
 import type { BaselineMeasurement } from './baseline-measurement.js';
 import type { CandidateBuilder } from './candidate-builder.js';
 import type { CandidateValidator } from './candidate-validator.js';

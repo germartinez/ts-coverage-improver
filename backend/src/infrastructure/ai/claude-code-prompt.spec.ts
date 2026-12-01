@@ -60,12 +60,12 @@ describe('generationPrompt', () => {
 
   it('lets the AI extend existing test files, up to the file limit', () => {
     const prompt = generationPrompt(request(null), JEST);
-    expect(prompt).toContain('Either extend an existing test file');
+    expect(prompt).toContain('add them to\n   that file and create no other test file for it');
     expect(prompt).toContain('A test file outside those patterns never runs and is rejected.');
     expect(prompt).toContain('Also read its Jest config');
     expect(prompt).toContain('Its path must match the files the test runner config runs.');
     expect(prompt).toContain('Change at most 5 test files in total.');
-    expect(prompt).toContain('keep every existing test and assertion');
+    expect(prompt).toContain('leave every existing test exactly as it is');
     expect(prompt).not.toContain('This is your second and last attempt');
   });
 
