@@ -21,9 +21,8 @@ export function generationPrompt(request: TestGenerationRequest, target: TargetP
     ? `Its line coverage is ${lines.covered} of ${lines.total} lines (${lines.percentage.value}%).`
     : 'The current test run does not measure it, so treat it as untested.';
   const uncovered = uncoveredLinesSentence(request.uncoveredLines);
-  const framework = setup
-    ? setupLines(target.directory)
-    : ['The repository runs its tests with Jest; write Jest tests.'];
+  const framework = setup ? setupLines(target.directory) : runnerLines(target);
+  const manifestChange = setup || target.missingDependency !== null;
   return [
     `Write unit tests for the TypeScript file ${request.targetFile} in this repository.`,
     `${baseline} The goal is at least ${request.coverageThreshold}% line coverage for that file.`,
@@ -34,15 +33,17 @@ export function generationPrompt(request: TestGenerationRequest, target: TargetP
     'Steps:',
     `1. Read ${request.targetFile}, the modules it imports, and the existing tests for it (if any) to`,
     '   learn the test style, imports, mocking helpers and folder layout the repository uses.',
+    ...(setup ? [] : runnerConfigLines(target)),
     '2. Add the missing tests. Either extend an existing test file for this code, or create a new',
-    '   test file named like the existing ones (*.test.ts or *.spec.ts; .tsx for React files), placed',
-    '   where the repository keeps tests for that code, or next to the source file.',
+    '   test file named like the existing ones (*.test.ts or *.spec.ts; .tsx for React files) and',
+    '   placed where the existing tests are, or next to the source file if there are none.',
+    ...(setup ? [] : ['   Its path must match the files the test runner config runs.']),
     `   Change at most ${request.maxFiles} test files in total.`,
     '3. Cover behaviour that is not tested yet: branches, error paths, edge cases. Assert on results,',
     '   not on implementation details.',
     '',
     'Rules:',
-    ...(setup
+    ...(manifestChange
       ? [
           '- Besides test files, change only the setup files described above. Never modify source',
           '  files, other configuration or lockfiles, and never delete or rename files.',
@@ -62,6 +63,40 @@ export function generationPrompt(request: TestGenerationRequest, target: TargetP
 }
 
 const MAX_PROMPT_RANGES = 200;
+
+function runnerConfigLines(target: TargetPackage): string[] {
+  const where =
+    target.runner === 'vitest'
+      ? [
+          '   Also read its Vitest config (vitest.config.* or vite.config.*) to learn which files it',
+          '   runs (test.include).',
+        ]
+      : [
+          '   Also read its Jest config (jest.config.* or the "jest" key of package.json) to learn which',
+          '   files it runs (testMatch, testRegex, roots).',
+        ];
+  return [...where, '   A test file outside those patterns never runs and is rejected.'];
+}
+
+function runnerLines(target: TargetPackage): string[] {
+  if (target.runner !== 'vitest') {
+    return ['The repository runs its tests with Jest; write Jest tests.'];
+  }
+  const lines = [
+    'The repository runs these tests with Vitest; write Vitest tests. Import describe, it, expect and',
+    "vi from 'vitest' unless the existing tests use globals, and use vi (not jest) for mocks.",
+  ];
+  const missing = target.missingDependency;
+  if (missing) {
+    const manifest = target.directory === '.' ? 'package.json' : `${target.directory}/package.json`;
+    lines.push(
+      `Vitest cannot measure coverage there yet: in ${manifest}, add "${missing.name}": "${missing.version}"`,
+      'to devDependencies (create the object if it is missing) and change nothing else in that file.',
+      'The dependencies are installed when your tests are run; you cannot install them yourself.',
+    );
+  }
+  return lines;
+}
 
 function setupLines(directory: string): string[] {
   const where = directory === '.' ? 'the repository root' : directory;

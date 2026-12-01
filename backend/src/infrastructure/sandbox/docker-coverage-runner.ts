@@ -77,7 +77,7 @@ export const TEST_ENV = {
   COREPACK_ENABLE_AUTO_PIN: '0',
   COREPACK_ENABLE_DOWNLOAD_PROMPT: '0',
 };
-const SANDBOX_VERSION = '5';
+const SANDBOX_VERSION = '6';
 const PINNED_IMAGE = /@sha256:[0-9a-f]{64}$/;
 
 type SandboxStep = 'copy' | 'install' | 'test';

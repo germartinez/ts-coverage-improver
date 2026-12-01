@@ -45,7 +45,7 @@ export function parseTestRun(json: string): TestRun {
     const results = run.results ?? {};
     testCount += count(results.numTotalTests);
     failedTests += count(results.numFailedTests);
-    failedSuites += count(results.numFailedTestSuites);
+    failedSuites += failedFiles(results.testResults) ?? count(results.numFailedTestSuites);
     collectTestFiles(results.testResults, testFiles);
     const uncovered = isRecord(run.uncovered) ? run.uncovered : {};
     const measured = run.summary ? parseCoverageSummary(JSON.stringify(run.summary)) : [];
@@ -61,6 +61,13 @@ export function parseTestRun(json: string): TestRun {
     files: [...files.values()],
     testFiles: [...testFiles.values()],
   };
+}
+
+function failedFiles(value: unknown): number | null {
+  if (!Array.isArray(value)) return null;
+  const suites = (value as unknown[]).filter(isRecord);
+  if (!suites.some((suite) => typeof suite.status === 'string')) return null;
+  return suites.filter((suite) => suite.status === 'failed').length;
 }
 
 function collectTestFiles(value: unknown, into: Map<string, TestFileResult>): void {

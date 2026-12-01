@@ -82,7 +82,6 @@ export function assessValidation(
       throw new ValidationFailedError(`${run.lockfile.path} is not a lockfile that can be updated`);
     }
   }
-  if (tests.total === 0) throw new ValidationFailedError('no tests ran');
   const outcomes = new Map(run.testFiles.map((file) => [file.path, file]));
   for (const path of candidatePaths) {
     const outcome = outcomes.get(path);
@@ -99,6 +98,7 @@ export function assessValidation(
       throw new NewTestsNotRunError(`the test runner ran no test in ${path}`);
     }
   }
+  if (tests.total === 0) throw new ValidationFailedError('no tests ran');
   const broken = baseline.tests;
   if (tests.failed > broken.failed || tests.failedSuites > broken.failedSuites) {
     throw new RegressionError(

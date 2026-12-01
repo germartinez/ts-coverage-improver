@@ -1,8 +1,8 @@
 import { PACKAGE_MANAGERS } from './package-managers/index.js';
 import type { TestSetup, TestTarget } from './test-setup.js';
+import { TEST_RUNNERS } from './test-runners/index.js';
 
 const OUTPUT_ROOT = '/tmp/coverage';
-const COVERAGE_PATTERNS = '**/*.{ts,tsx,mts,cts}';
 
 export const UNCOVERED_LINES_SCRIPT = [
   'let out=null;',
@@ -88,21 +88,8 @@ export function testScript(setup: TestSetup, begin: string, end: string): string
 }
 
 function testCommand(target: TestTarget, index: number): string {
-  const output = outputDir(index);
-  const config = target.configPath ? [`--config ${target.configPath}`] : [];
-  const command = [
-    'jest --ci --watchAll=false --coverage',
-    ...config,
-    '--json',
-    `--outputFile=${output}/results.json`,
-    `'--collectCoverageFrom=${COVERAGE_PATTERNS}'`,
-    "'--collectCoverageFrom=!**/node_modules/**'",
-    "'--collectCoverageFrom=!**/*.d.{ts,mts,cts}'",
-    '--coverageReporters=json-summary',
-    '--coverageReporters=json',
-    `--coverageDirectory=${output}/coverage`,
-  ];
-  return `PATH=$PWD/node_modules/.bin:$PATH ${command.join(' ')}`;
+  const command = TEST_RUNNERS[target.runner].testCommand(target, outputDir(index));
+  return `PATH=$PWD/node_modules/.bin:$PATH ${command}`;
 }
 
 function outputDir(index: number): string {

@@ -23,7 +23,7 @@ const KIND_LABELS: Record<ShownKind, string> = {
   measured: 'With coverage',
   all: 'All files',
 };
-const MEASURED_HINT = 'Only packages whose tests run with Jest are measured';
+const MEASURED_HINT = 'Only packages whose tests run with Jest or Vitest are measured';
 const EMPTY_MESSAGES: Record<ShownKind, string> = {
   measured: 'No file has coverage yet.',
   all: 'The repository has no files.',

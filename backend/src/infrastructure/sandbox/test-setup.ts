@@ -4,7 +4,6 @@ import {
   NoTestRunnerError,
   UnsafeInstallConfigError,
 } from '../../domain/coverage/coverage.errors.js';
-import { JEST_CONFIG_FILES } from '../../domain/improvement/setup-files.js';
 import {
   detectPackageManager,
   PACKAGE_MANAGER_COMMANDS,
@@ -13,6 +12,16 @@ import {
   type PackageManagerProfile,
   type RepoReader,
 } from './package-managers/index.js';
+import {
+  configFromScript,
+  runsCommand,
+  type Dependencies,
+  DETECTION_ORDER,
+  type MissingDependency,
+  type TestRunnerId,
+  type TestRunnerProfile,
+  type TestTarget,
+} from './test-runners/index.js';
 
 const MAX_MANIFEST_BYTES = 1024 * 1024;
 const EXEC_PROTOCOL = /^exec:/;
@@ -20,8 +29,6 @@ const DEPENDENCY_FIELDS = ['dependencies', 'devDependencies', 'optionalDependenc
 const MAX_TARGETS = 50;
 const SCRIPT_DEPTH = 3;
 const SAFE_PATH = /^[\w@.-]+(\/[\w@.-]+)*$/;
-const JEST_COMMAND = /(?:^|[\s;&|(])jest(?=$|[\s;&|)])/;
-const CONFIG_FLAG = /(?:^|[\s;&|(])jest\b[^&|;]*?\s(?:--config|-c)(?:=|\s+)([\w./-]+)/;
 const SCRIPT_REFERENCE = new RegExp(
   `(^|[\\s;&|(])(?:${PACKAGE_MANAGER_COMMANDS.join('|')})\\s+(?:run\\s+)?([\\w:.-]+)`,
   'g',
@@ -32,9 +39,13 @@ export interface SetupFile {
   readonly content: string;
 }
 
+export type { TestTarget } from './test-runners/index.js';
+
 export interface TargetPackage {
   readonly directory: string;
   readonly tested: boolean;
+  readonly runner: TestRunnerId | null;
+  readonly missingDependency: MissingDependency | null;
 }
 
 class RepoFiles implements RepoReader {
@@ -68,11 +79,6 @@ class RepoFiles implements RepoReader {
 
 function inDirectory(directory: string, name: string): string {
   return path.posix.join(directory, name);
-}
-
-export interface TestTarget {
-  readonly directory: string;
-  readonly configPath: string | null;
 }
 
 export type PackageManager = PackageManagerId;
@@ -117,7 +123,7 @@ export async function detectTestSetup(
   const targets: TestTarget[] = [];
   for (const [directory, manifest] of manifests) {
     if (targets.length === MAX_TARGETS) break;
-    const target = await jestTarget(files, directory, manifest, root);
+    const target = await testTarget(files, directory, manifest, root);
     if (target) targets.push(target);
   }
   if (targets.length === 0) {
@@ -183,12 +189,8 @@ export function expandScript(scripts: Record<string, unknown> | undefined, name:
   return typeof script === 'string' ? expand(script, SCRIPT_DEPTH) : '';
 }
 
-export function configFromTestScript(script: string): string | null {
-  const configPath = CONFIG_FLAG.exec(script)?.[1];
-  if (!configPath || configPath.startsWith('/') || configPath.split('/').includes('..')) {
-    return null;
-  }
-  return configPath;
+export function configFromTestScript(script: string, command = 'jest'): string | null {
+  return configFromScript(command, script);
 }
 
 export async function targetPackage(repoDir: string, targetPath: string): Promise<TargetPackage> {
@@ -204,25 +206,55 @@ export async function targetPackage(repoDir: string, targetPath: string): Promis
       .sort((a, b) => b.length - a.length)[0] ?? '.';
   try {
     const setup = await detectTestSetup(repoDir);
-    return { directory, tested: setup.targets.some((target) => target.directory === directory) };
+    const target = setup.targets.find((candidate) => candidate.directory === directory);
+    return {
+      directory,
+      tested: target !== undefined,
+      runner: target?.runner ?? null,
+      missingDependency: target?.missingDependency ?? null,
+    };
   } catch {
-    return { directory, tested: false };
+    return { directory, tested: false, runner: null, missingDependency: null };
   }
 }
 
-async function jestTarget(
+async function testTarget(
   files: RepoFiles,
   directory: string,
   manifest: PackageJson,
   root: PackageJson,
 ): Promise<TestTarget | null> {
   const script = expandScript(manifest.scripts, 'test');
-  if (JEST_COMMAND.test(script)) return { directory, configPath: configFromTestScript(script) };
-  if (!('jest' in dependenciesOf(manifest)) && !('jest' in dependenciesOf(root))) return null;
-  for (const name of JEST_CONFIG_FILES) {
-    if (await files.exists(inDirectory(directory, name))) return { directory, configPath: name };
+  const dependencies = { ...dependenciesOf(root), ...dependenciesOf(manifest) };
+  for (const runner of DETECTION_ORDER) {
+    if (runsCommand(runner.command, script)) {
+      return targetOf(runner, directory, configFromScript(runner.command, script), dependencies);
+    }
+  }
+  for (const runner of DETECTION_ORDER) {
+    if (!(runner.command in dependencies)) continue;
+    for (const name of runner.configFiles) {
+      if (await files.exists(inDirectory(directory, name))) {
+        return targetOf(runner, directory, name, dependencies);
+      }
+    }
   }
   return null;
+}
+
+function targetOf(
+  runner: TestRunnerProfile,
+  directory: string,
+  configPath: string | null,
+  dependencies: Dependencies,
+): TestTarget {
+  return {
+    directory,
+    runner: runner.id,
+    configPath,
+    coverageProvider: runner.coverageProvider(dependencies),
+    missingDependency: runner.missingDependency(dependencies),
+  };
 }
 
 function refuseExecVersions(manifests: readonly PackageJson[]): void {
@@ -247,7 +279,9 @@ async function lockfileOf(repoDir: string, manager: PackageManagerProfile): Prom
 }
 
 function rootByDependency(root: PackageJson): TestTarget | null {
-  return 'jest' in dependenciesOf(root) ? { directory: '.', configPath: null } : null;
+  const dependencies = dependenciesOf(root);
+  const runner = DETECTION_ORDER.find((candidate) => candidate.command in dependencies);
+  return runner ? targetOf(runner, '.', null, dependencies) : null;
 }
 
 function dependenciesOf(manifest: PackageJson): Record<string, unknown> {
