@@ -20,7 +20,7 @@ opened by this tool against its own repository.
 
 ## User guide
 
-Once the app is running, the [user guide](USER_GUIDE.md) walks through adding a repository,
+Once the app is running, the [user guide](docs/USER_GUIDE.md) walks through adding a repository,
 finding files with low coverage and getting a pull request with new tests.
 
 ## Repository layout
@@ -144,7 +144,7 @@ The [backend README](backend/README.md#sandbox-and-ai-isolation) has the details
 
 ## Glossary
 
-See [GLOSSARY.md](GLOSSARY.md) for the terms used across the code, the API and the dashboard.
+See the [glossary](docs/GLOSSARY.md) for the terms used across the code, the API and the dashboard.
 
 ## Contributing
 
