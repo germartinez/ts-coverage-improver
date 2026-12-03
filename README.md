@@ -5,6 +5,8 @@ for the one you pick, checks them independently, and opens a pull request with t
 
 Built with **NestJS**, **SQLite** and a **React** dashboard.
 
+**Demo:** https://www.youtube.com/watch?v=AeXT0Crlc_c
+
 **Example pull request:** [germartinez/ts-coverage-improver#1](https://github.com/germartinez/ts-coverage-improver/pull/1),
 opened by this tool against its own repository.
 
